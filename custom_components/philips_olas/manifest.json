@@ -1,10 +1,17 @@
 {
   "domain": "philips_olas",
   "name": "Philips Olas",
+  "categories": [
+    "climate.fans_ventilation",
+    "lighting"
+  ],
   "codeowners": [
     "@dirrgang"
   ],
   "config_flow": true,
+  "connectivity": [
+    "rf"
+  ],
   "dependencies": [
     "radio_frequency"
   ],
