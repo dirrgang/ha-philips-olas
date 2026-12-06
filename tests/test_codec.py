@@ -130,3 +130,30 @@ def test_note_sent_none_forgets_the_frame():
     device.note_sent(frame, 10.0)
     device.note_sent(None, 10.1)  # the send failed
     assert device.accept(frame, 10.2)
+
+
+def test_receive_says_why_a_frame_was_dropped():
+    device = codec.OlasDevice(FAN_ID, CHECK_XOR, sequence=2)
+    sent = device.frame_for(codec.LIGHT_ON)
+    device.note_sent(sent, 10.0)
+    device.commit(codec.LIGHT_ON)
+    other = codec.encode_frame(0x654321, codec.LIGHT_ON, 0, CHECK_XOR)
+    bad = codec.Frame(FAN_ID, 0x40, 0x00)
+    press = codec.encode_frame(FAN_ID, codec.SLEEP, 1, CHECK_XOR)
+    assert device.receive(other, 10.1) is codec.Verdict.OTHER_REMOTE
+    assert device.receive(bad, 10.1) is codec.Verdict.OTHER_REMOTE
+    assert device.receive(sent, 10.1) is codec.Verdict.OWN_ECHO
+    assert device.receive(press, 10.2) is codec.Verdict.ACCEPTED
+    assert device.receive(press, 10.3) is codec.Verdict.DUPLICATE
+
+
+def test_function_names():
+    assert codec.function_name(codec.SPEED_FUNCTIONS[0]) == "fan_off"
+    assert codec.function_name(codec.SPEED_FUNCTIONS[6]) == "speed_6"
+    assert codec.function_name(codec.WHITE_PRESETS[2]) == "white_daylight"
+    assert codec.function_name(codec.ACTIONS["timer_3h"]) == "timer_3h"
+    assert codec.function_name(0xF8) == "0xF8"
+    assert {codec.function_name(f) for f in codec.KNOWN_FUNCTIONS} == set(
+        codec.FUNCTION_NAMES.values()
+    )
+    assert len(codec.FUNCTION_NAMES) == len(codec.KNOWN_FUNCTIONS)

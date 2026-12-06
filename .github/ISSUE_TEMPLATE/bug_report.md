@@ -27,7 +27,9 @@ was configured.
 
 ### Logs (optional)
 
-Relevant lines with `custom_components.philips_olas` debug logging. Replace the remote
-address and check XOR with placeholders.
+Relevant lines with `custom_components.philips_olas` debug logging, enabled as described
+under [Debugging](https://github.com/dirrgang/ha-philips-olas#debugging). The integration
+does not log the remote address or check XOR; replace them with placeholders if other
+components (e.g. the ESPHome gateway) logged them.
 
 - [ ] I reviewed the report for private information.

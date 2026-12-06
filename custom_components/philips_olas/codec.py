@@ -7,6 +7,7 @@ whose docs/protocol.md is the canonical protocol description.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import StrEnum
 
 FREQUENCY = 434_000_000
 COPIES = 4  # identical frames per press, as the original remote and the ESPHome gateway send
@@ -36,6 +37,29 @@ SLEEP = ACTIONS["sleep"]
 KNOWN_FUNCTIONS = frozenset(
     (*SPEED_FUNCTIONS, LIGHT_ON, LIGHT_OFF, *WHITE_PRESETS, *ACTIONS.values())
 )
+
+FUNCTION_NAMES = {
+    SPEED_FUNCTIONS[0]: "fan_off",
+    **{function: f"speed_{speed}" for speed, function in enumerate(SPEED_FUNCTIONS) if speed},
+    LIGHT_ON: "light_on",
+    LIGHT_OFF: "light_off",
+    **dict(zip(WHITE_PRESETS, ("white_warm", "white_neutral", "white_daylight"), strict=True)),
+    **ACTION_FOR_FUNCTION,
+}
+
+
+def function_name(function: int) -> str:
+    """Readable name of a function code for logs; unknown codes as hex."""
+    return FUNCTION_NAMES.get(function, f"0x{function:02X}")
+
+
+class Verdict(StrEnum):
+    """What OlasDevice.receive() decided about one frame."""
+
+    ACCEPTED = "accepted"
+    OTHER_REMOTE = "other remote"  # another address or check value
+    DUPLICATE = "duplicate"  # another copy of a press already followed
+    OWN_ECHO = "own echo"  # the frame Home Assistant has just sent
 
 
 def next_sequence(sequence: int) -> int:
@@ -163,20 +187,26 @@ class OlasDevice:
         self.apply(function)
 
     def accept(self, frame: Frame, now: float) -> bool:
-        """True for a new press of this fan. Copies of one press within 400 ms are dropped;
-        another sequence value is a new press. The echo of our own frame is dropped too
-        (note_sent)."""
+        """True for a new press of this fan; see receive()."""
+        return self.receive(frame, now) is Verdict.ACCEPTED
+
+    def receive(self, frame: Frame, now: float) -> Verdict:
+        """Follow a new press of this fan and say why any other frame was dropped.
+
+        Copies of one press within 400 ms are dropped; another sequence value is a new
+        press. The echo of our own frame is dropped too (note_sent).
+        """
         if frame.fan_id != self.address or frame.check != frame.command ^ self.check_xor:
-            return False
+            return Verdict.OTHER_REMOTE
         if frame.raw == self._last_raw and now - self._last_seen < DUPLICATE_WINDOW_S:
-            return False
+            return Verdict.DUPLICATE
         if frame.raw == self._sent_raw and now - self._sent_at < OWN_ECHO_WINDOW_S:
-            return False
+            return Verdict.OWN_ECHO
         self._last_raw = frame.raw
         self._last_seen = now
         self.sequence = next_sequence(frame.sequence)
         self.apply(frame.function)
-        return True
+        return Verdict.ACCEPTED
 
     def apply(self, function: int) -> None:
         if function in SPEED_FUNCTIONS:

@@ -11,7 +11,8 @@
 Assistant's own radio-frequency transmitters and receivers.**
 
 [Requirements](#requirements) · [Gateway](#gateway) · [Installation](#installation) ·
-[Setup](#setup) · [Entities](#entities) · [Limitations](#limitations)
+[Setup](#setup) · [Entities](#entities) · [Limitations](#limitations) ·
+[Debugging](#debugging)
 
 The fan protocol lives in Home Assistant; the radio only sends and receives raw timings.
 Any `radio_frequency` transmitter that supports 434 MHz OOK works, for example an
@@ -169,6 +170,31 @@ value and sequence are kept.
 
 The radio protocol is documented in
 [esphome-philips-olas `docs/protocol.md`](https://github.com/dirrgang/esphome-philips-olas/blob/main/docs/protocol.md).
+
+## Debugging
+
+To see why a command or a press on the remote had no effect, enable debug logging in
+`configuration.yaml` and restart Home Assistant:
+
+```yaml
+logger:
+  logs:
+    custom_components.philips_olas: debug
+```
+
+The log (**Settings → System → Logs**) then shows, per fan:
+
+- every send: the function and sequence, and whether the transmitter accepted it or
+  raised an error;
+- every batch from the receiver: the number of timings and of complete frames;
+- every frame: `press accepted`, or dropped as `other remote` (another address or check
+  value), `duplicate` (another copy of a press already followed) or `own echo` (the
+  frame Home Assistant has just sent).
+
+A batch with timings but no complete frame points to reception problems. The log never
+contains the remote address, the check value or raw timings, and frames of other remotes
+are not described. Still read the log before posting it: it contains your entity and
+fan names. Remove the `logger` entry again afterwards.
 
 ## Privacy
 
