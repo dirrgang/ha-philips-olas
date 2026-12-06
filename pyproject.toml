@@ -1,0 +1,64 @@
+[project]
+name = "ha-philips-olas"
+version = "0.0.0"
+description = "Home Assistant custom integration for Philips Olas ceiling fans over radio_frequency transmitters and receivers"
+readme = "README.md"
+requires-python = ">=3.14.2"
+license = "MIT"
+authors = [
+  { name = "Dennis Irrgang", email = "d@irrgang.dev" },
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3.14",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=9.0.0",
+  "pytest-cov>=6.0.0",
+  # The radio-frequency extra installs rf-protocols, the requirement of Home Assistant's
+  # radio_frequency integration that this integration depends on.
+  "pytest-homeassistant[radio-frequency]>=2026.12.0",
+  "ruff>=0.17.0",
+  "mypy>=1.18.0",
+  "types-PyYAML>=6.0.12",
+]
+
+[tool.pytest.ini_options]
+# Let Home Assistant install its httpx alias before respx is imported (pytest-homeassistant README).
+addopts = "-q -p no:respx"
+pythonpath = [".", "tests"]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.coverage.run]
+branch = true
+
+[tool.coverage.report]
+# Regression floor, not a target: CI fails if coverage drops noticeably below ~91 %.
+fail_under = 88
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["B", "C4", "E", "F", "I", "PT", "RUF", "SIM", "UP"]
+# Texts intentionally use typographic characters (en dash, minus sign, quotes). Home Assistant
+# entities declare their `_attr_*` defaults as mutable class attributes (RUF012).
+ignore = ["RUF001", "RUF002", "RUF003", "RUF012"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["custom_components"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.14"
+files = ["custom_components/philips_olas"]
+strict = true
+warn_unreachable = true

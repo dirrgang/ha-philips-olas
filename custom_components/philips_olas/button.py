@@ -9,6 +9,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import OlasConfigEntry
 from .codec import ACTIONS
 from .entity import OlasEntity
+from .runtime import OlasRuntime
 
 
 async def async_setup_entry(
@@ -26,7 +27,7 @@ class OlasActionButton(OlasEntity, ButtonEntity):
     # The fan reports neither direction nor timers, so these have no state.
     _attr_assumed_state = False
 
-    def __init__(self, runtime, title: str, key: str, function: int) -> None:
+    def __init__(self, runtime: OlasRuntime, title: str, key: str, function: int) -> None:
         super().__init__(runtime, title, key)
         self._attr_translation_key = key
         self._function = function

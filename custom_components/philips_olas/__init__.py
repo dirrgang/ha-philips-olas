@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 
 import probatio
-
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
@@ -40,7 +39,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: OlasConfigEntry) -> bool
         try:
             receiver = er.async_validate_entity_id(registry, entry.data[CONF_RECEIVER])
         except probatio.Invalid:
-            _LOGGER.warning("RF receiver of %s not found; remote presses are not followed", entry.title)
+            _LOGGER.warning(
+                "RF receiver of %s not found; remote presses are not followed", entry.title
+            )
 
     runtime = OlasRuntime(
         hass,

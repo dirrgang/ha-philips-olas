@@ -1,0 +1,87 @@
+# Issue labels. Applied by .github/workflows/labels.yml (scripts/label_sync.py) on push
+# to the default branch: creates and updates labels, never deletes them. Rename with
+# `from_name` so existing assignments are kept. Rules for assigning labels: AGENTS.md.
+#
+# The type/priority/size/needs/status groups are identical in home-assistant-facilioo,
+# home-assistant-cycling-gear-advisor and ha-philips-olas; area labels are repository
+# specific.
+
+# Type: exactly one per issue
+- name: type:bug
+  from_name: bug
+  color: 0b3d91
+  description: "Type: incorrect behavior of the integration or its tooling"
+- name: type:feature
+  from_name: enhancement
+  color: 1d63c9
+  description: "Type: new capability or extension of existing behavior"
+- name: type:maintenance
+  color: 3f86e0
+  description: "Type: refactoring, dependencies, tooling or setup without new behavior"
+- name: type:research
+  color: 5a9be6
+  description: "Type: investigation with an open outcome; no implementation decided yet"
+- name: type:verification
+  color: 78a9ec
+  description: "Type: check delivered behavior in a real environment and record the evidence"
+- name: type:docs
+  from_name: documentation
+  color: a9c8f3
+  description: "Type: documentation-only change"
+- name: type:tracking
+  color: d3e3f9
+  description: "Type: coordinates several issues; closed when they are"
+
+# Priority and size: at most one each
+- name: priority:P1
+  color: d93f0b
+  description: "Priority: next; blocks users, a release or other work"
+- name: priority:P2
+  color: f29513
+  description: "Priority: planned"
+- name: priority:P3
+  color: fbe5b4
+  description: "Priority: when convenient"
+- name: size:S
+  color: c2e0c6
+  description: "Size: small, self-contained change"
+- name: size:M
+  color: 8fd19e
+  description: "Size: several files, tests and docs, or one design decision"
+- name: size:L
+  color: 3fa34d
+  description: "Size: multi-step work; split it if possible"
+
+# Needs and status: explain them in the issue (see AGENTS.md)
+- name: needs:evidence
+  color: f9d0c4
+  description: "Needs: real-world observations or documentation before a decision"
+- name: needs:owner-input
+  color: fbca04
+  description: "Needs: decision, approval or action by the maintainer, named in the issue"
+- name: status:blocked
+  color: b60205
+  description: "Status: blocked by another issue or a named external reason"
+- name: status:deferred
+  color: bfbfbf
+  description: "Status: intentionally postponed; the reason is stated in the issue"
+
+# Area: at least one per issue (repository specific)
+- name: area:protocol
+  color: c9b8f0
+  description: "Area: Olas frame codec, check XOR, sequence counter and state estimate"
+- name: area:radio
+  color: c9b8f0
+  description: "Area: radio_frequency transmitters and receivers, sending and following the remote"
+- name: area:config-flow
+  color: c9b8f0
+  description: "Area: setup, learning a remote and manual address entry"
+- name: area:entities
+  color: c9b8f0
+  description: "Area: fan, light, select, button and event entities and translations"
+- name: area:tooling
+  color: c9b8f0
+  description: "Area: CI, hooks, tests, scripts and agent workflow"
+- name: area:release
+  color: c9b8f0
+  description: "Area: versions, releases, publication and HACS"

@@ -1,0 +1,46 @@
+# Grouped weekly updates with a 7-day cooldown, so a freshly published (and possibly
+# compromised) release is not adopted immediately. Prefixes follow Conventional
+# Commits. The mise.toml pins (Python, uv, prek) are not a Dependabot ecosystem.
+# Same policy as home-assistant-facilioo and home-assistant-cycling-gear-advisor.
+version: 2
+
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore
+      include: scope
+    # One group: pytest-homeassistant pins homeassistant exactly; both move together.
+    groups:
+      python:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+    groups:
+      hooks:
+        patterns: ["*"]

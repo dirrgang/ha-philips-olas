@@ -1,0 +1,41 @@
+name: Labels
+
+# Applies .github/labels.yml (scripts/label_sync.py): creates and updates labels,
+# never deletes them. Rules for assigning labels: AGENTS.md.
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/labels.yml
+      - scripts/label_sync.py
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: labels
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up mise
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: "2026.10.23"
+
+      - name: Create and update labels (never deletes)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: mise exec -- uv run --no-project --with "pyyaml==6.0.3" python scripts/label_sync.py --apply

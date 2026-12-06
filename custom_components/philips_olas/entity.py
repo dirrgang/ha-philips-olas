@@ -34,9 +34,7 @@ class OlasEntity(Entity):
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(self.runtime.add_listener(self._on_function))
-        self.async_on_remove(
-            self.runtime.add_availability_listener(self.async_write_ha_state)
-        )
+        self.async_on_remove(self.runtime.add_availability_listener(self.async_write_ha_state))
 
     @callback
     def _on_function(self, function: int, received: bool) -> None:

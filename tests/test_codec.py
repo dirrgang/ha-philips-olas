@@ -1,16 +1,8 @@
-"""Codec and per-fan state, without Home Assistant. Synthetic IDs only."""
-
-import importlib.util
-import pathlib
-import sys
+"""Codec and per-fan state, without a running Home Assistant. Synthetic IDs only."""
 
 import pytest
 
-_PATH = pathlib.Path(__file__).parents[1] / "custom_components" / "philips_olas" / "codec.py"
-_SPEC = importlib.util.spec_from_file_location("olas_codec", _PATH)
-codec = importlib.util.module_from_spec(_SPEC)
-sys.modules[_SPEC.name] = codec  # dataclasses look the module up
-_SPEC.loader.exec_module(codec)
+from custom_components.philips_olas import codec
 
 # docs/protocol.md of esphome-philips-olas: ID 0x123456, check XOR 0x70.
 FAN_ID = 0x123456
@@ -47,7 +39,7 @@ def test_round_trip_every_function_and_sequence():
 
 def test_truncated_batch_with_noise():
     one = codec.encode_timings(codec.encode_frame(FAN_ID, 0x7C, 3, CHECK_XOR))
-    batch = [300, -500, 9000, -200] + (one * 5)[:385]  # receiver cut at 192 symbols
+    batch = [300, -500, 9000, -200, *(one * 5)[:385]]  # receiver cut at 192 symbols
     frames = codec.decode_timings(batch)
     assert len(frames) == 4
     assert {frame.raw for frame in frames} == {frames[0].raw}
@@ -59,9 +51,9 @@ def test_noise_only():
 
 
 def test_rejects_invalid_input():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Invalid address"):
         codec.encode_frame(0x1000000, 0x40, 0, CHECK_XOR)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Unknown function"):
         codec.encode_frame(FAN_ID, 0xFC, 0, CHECK_XOR)
 
 
@@ -102,4 +94,20 @@ def test_device_white_preset_and_sleep():
     device.commit(codec.WHITE_PRESETS[1])
     assert device.estimate.white_preset == 1
     device.commit(codec.SLEEP)
-    assert device.estimate.fan_on and device.estimate.fan_speed == 1
+    assert device.estimate.fan_on
+    assert device.estimate.fan_speed == 1
+
+
+def test_codec_has_no_home_assistant_imports():
+    """The codec stays a pure port of the ESPHome component (AGENTS.md)."""
+    import ast
+    import pathlib
+
+    tree = ast.parse(pathlib.Path(codec.__file__).read_text(encoding="utf-8"))
+    modules = {
+        alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import)
+        for alias in node.names
+    } | {node.module or "" for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
+    assert not any(module.split(".")[0] == "homeassistant" for module in modules)

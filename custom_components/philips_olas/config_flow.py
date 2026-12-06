@@ -6,7 +6,6 @@ import asyncio
 from typing import Any, override
 
 import probatio
-
 from homeassistant.components.radio_frequency import (
     ModulationType,
     RadioFrequencyReceivedSignal,
@@ -16,9 +15,10 @@ from homeassistant.components.radio_frequency import (
 )
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_NAME
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import entity_registry as er, selector
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import selector
 
 from .codec import FREQUENCY, KNOWN_FUNCTIONS, Frame, decode_timings, id_byte_xor, next_sequence
 from .const import (
@@ -36,7 +36,7 @@ LEARN_TIMEOUT_S = 60
 LEARN_PRESSES = 2
 
 
-def _registry_id(hass, entity_id: str) -> str:
+def _registry_id(hass: HomeAssistant, entity_id: str) -> str:
     """Store the registry ID so a renamed entity keeps working."""
     entry = er.async_get(hass).async_get(entity_id)
     return entry.id if entry is not None else entity_id
@@ -53,9 +53,7 @@ class OlasConfigFlow(ConfigFlow, domain=DOMAIN):
         self._learned: Frame | None = None
 
     @override
-    async def async_step_user(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         try:
             transmitters = async_get_transmitters(self.hass, FREQUENCY, ModulationType.OOK)
         except HomeAssistantError:
@@ -91,14 +89,10 @@ class OlasConfigFlow(ConfigFlow, domain=DOMAIN):
             )
         return self.async_show_form(step_id="user", data_schema=probatio.Schema(schema))
 
-    async def async_step_method(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_method(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return self.async_show_menu(step_id="method", menu_options=["learn", "manual"])
 
-    async def async_step_learn(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_learn(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if self._learn_task is None:
             self._learn_task = self.hass.async_create_task(self._async_learn())
         if not self._learn_task.done():
@@ -108,7 +102,7 @@ class OlasConfigFlow(ConfigFlow, domain=DOMAIN):
         task, self._learn_task = self._learn_task, None
         try:
             self._learned = task.result()
-        except (TimeoutError, HomeAssistantError):
+        except TimeoutError, HomeAssistantError:
             return self.async_show_progress_done(next_step_id="learn_failed")
         return self.async_show_progress_done(next_step_id="learn_confirm")
 
@@ -128,11 +122,7 @@ class OlasConfigFlow(ConfigFlow, domain=DOMAIN):
                     continue
                 seen = presses.setdefault(frame.fan_id, {})
                 seen[frame.sequence] = frame.xor_candidate
-                if (
-                    len(seen) >= LEARN_PRESSES
-                    and len(set(seen.values())) == 1
-                    and not found.done()
-                ):
+                if len(seen) >= LEARN_PRESSES and len(set(seen.values())) == 1 and not found.done():
                     found.set_result(frame)
 
         unsubscribe = async_subscribe_receiver(self.hass, self._receiver, on_signal)
@@ -159,9 +149,7 @@ class OlasConfigFlow(ConfigFlow, domain=DOMAIN):
             {"address": f"{frame.fan_id:06X}", "check_xor": f"{frame.xor_candidate:02X}"},
         )
 
-    async def async_step_manual(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_manual(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self._async_address_step("manual", user_input, "", "", None)
 
     async def _async_address_step(
