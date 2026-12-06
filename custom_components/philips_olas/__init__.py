@@ -7,12 +7,20 @@ import logging
 import probatio
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .codec import OlasDevice
-from .const import CONF_ADDRESS, CONF_CHECK_XOR, CONF_RECEIVER, CONF_SEQUENCE, CONF_TRANSMITTER
+from .const import (
+    CONF_ADDRESS,
+    CONF_CHECK_XOR,
+    CONF_RECEIVER,
+    CONF_SEQUENCE,
+    CONF_TRANSMITTER,
+    DOMAIN,
+)
 from .runtime import OlasRuntime
 
 _LOGGER = logging.getLogger(__name__)
@@ -28,7 +36,30 @@ PLATFORMS = [
 type OlasConfigEntry = ConfigEntry[OlasRuntime]
 
 
+async def _async_migrate_address(hass: HomeAssistant, entry: OlasConfigEntry) -> None:
+    """Move entity unique IDs and the device identifier to the configured address.
+
+    Both start with the address (entity.py). Reconfigure can change it; afterwards the
+    existing entities and device are kept instead of new ones being created.
+    """
+    address = f"{entry.data[CONF_ADDRESS]:06X}"
+
+    @callback
+    def migrate(entity: er.RegistryEntry) -> dict[str, str] | None:
+        prefix, separator, key = entity.unique_id.partition("_")
+        if not separator or prefix == address:
+            return None
+        return {"new_unique_id": f"{address}_{key}"}
+
+    await er.async_migrate_entries(hass, entry.entry_id, migrate)
+    devices = dr.async_get(hass)
+    for device in dr.async_entries_for_config_entry(devices, entry.entry_id):
+        if device.identifiers != {(DOMAIN, address)}:
+            devices.async_update_device(device.id, new_identifiers={(DOMAIN, address)})
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: OlasConfigEntry) -> bool:
+    await _async_migrate_address(hass, entry)
     registry = er.async_get(hass)
     try:
         transmitter = er.async_validate_entity_id(registry, entry.data[CONF_TRANSMITTER])

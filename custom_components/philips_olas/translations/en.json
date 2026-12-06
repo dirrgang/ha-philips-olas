@@ -48,6 +48,14 @@
         }
       },
       "reconfigure": {
+        "title": "Change {name}",
+        "description": "Change the RF entities, or the remote address and check value. Entities, history and automations are kept.",
+        "menu_options": {
+          "reconfigure_rf": "RF transmitter and receiver",
+          "reconfigure_address": "Remote address and check value"
+        }
+      },
+      "reconfigure_rf": {
         "title": "RF entities of {name}",
         "description": "Choose the RF entities that reach this fan now, e.g. after the gateway was replaced or flashed with other entity names. The address, check value and sequence are kept.",
         "data": {
@@ -70,7 +78,7 @@
       "already_configured": "This remote is already configured.",
       "no_transmitters": "No RF transmitter found. Set up a device with an RF transmitter first, e.g. an ESPHome RF proxy.",
       "no_compatible_transmitters": "No RF transmitter supports {frequency} with OOK modulation.",
-      "reconfigure_successful": "The RF entities were updated."
+      "reconfigure_successful": "The fan was updated."
     }
   },
   "entity": {
