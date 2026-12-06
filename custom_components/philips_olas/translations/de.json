@@ -1,0 +1,119 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Philips-Olas-Ventilator",
+        "description": "Wähle die RF-Entitäten, die diesen Ventilator erreichen, z. B. die eines ESPHome-RF-Proxys mit 433-MHz-Funkmodul.",
+        "data": {
+          "name": "Name",
+          "transmitter": "RF-Sender",
+          "receiver": "RF-Empfänger"
+        },
+        "data_description": {
+          "receiver": "Optional. Mit Empfänger folgt Home Assistant der Originalfernbedienung und kann ihre Adresse anlernen."
+        }
+      },
+      "method": {
+        "title": "Adresse der Fernbedienung",
+        "menu_options": {
+          "learn": "Von der Fernbedienung anlernen",
+          "manual": "Adresse eingeben"
+        }
+      },
+      "learn_failed": {
+        "title": "Keine Fernbedienung gehört",
+        "description": "In 60 Sekunden wurde keine neue Fernbedienung empfangen. Fernbedienung näher an den Empfänger halten oder die Adresse eingeben.",
+        "menu_options": {
+          "learn": "Erneut versuchen",
+          "manual": "Adresse eingeben"
+        }
+      },
+      "learn_confirm": {
+        "title": "Fernbedienung gefunden",
+        "description": "Empfangen: Adresse {address}, Prüfwert {check_xor}. Bestätigen oder korrigieren.",
+        "data": {
+          "address": "Adresse (6 Hex-Ziffern)",
+          "check_xor": "Prüfwert (2 Hex-Ziffern)"
+        }
+      },
+      "manual": {
+        "title": "Adresse der Fernbedienung",
+        "description": "Adresse und Prüfwert zeigt der Lernmodus dieser Integration oder der ESPHome-Komponente.",
+        "data": {
+          "address": "Adresse (6 Hex-Ziffern)",
+          "check_xor": "Prüfwert (2 Hex-Ziffern)"
+        },
+        "data_description": {
+          "check_xor": "Leer lassen, um das XOR der Adressbytes zu verwenden. Diese Regel passte bei allen bisher geprüften Fernbedienungen, ist aber nicht bewiesen."
+        }
+      }
+    },
+    "progress": {
+      "learn": "Auf der Fernbedienung dieses Ventilators Stufe 1 und danach Stufe 2 drücken, mit ein paar Sekunden Abstand. Gewartet wird bis zu 60 Sekunden."
+    },
+    "error": {
+      "invalid_address": "6 Hex-Ziffern eingeben.",
+      "invalid_check_xor": "2 Hex-Ziffern eingeben."
+    },
+    "abort": {
+      "already_configured": "Diese Fernbedienung ist bereits eingerichtet.",
+      "no_transmitters": "Kein RF-Sender gefunden. Richte zuerst ein Gerät mit RF-Sender ein, z. B. einen ESPHome-RF-Proxy.",
+      "no_compatible_transmitters": "Kein RF-Sender unterstützt {frequency} mit OOK-Modulation."
+    }
+  },
+  "entity": {
+    "light": {
+      "light": {
+        "name": "Licht"
+      }
+    },
+    "select": {
+      "white_preset": {
+        "name": "Weißton",
+        "state": {
+          "warm": "Warmweiß",
+          "neutral": "Neutralweiß",
+          "daylight": "Tageslichtweiß"
+        }
+      }
+    },
+    "button": {
+      "direction": {
+        "name": "Drehrichtung wechseln"
+      },
+      "sleep": {
+        "name": "Schlafmodus auslösen"
+      },
+      "timer_1h": {
+        "name": "Timer 1 h"
+      },
+      "timer_3h": {
+        "name": "Timer 3 h"
+      },
+      "timer_6h": {
+        "name": "Timer 6 h"
+      }
+    },
+    "event": {
+      "action": {
+        "name": "Aktion",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "direction_requested": "Drehrichtung gesendet",
+              "direction_received": "Drehrichtung von Fernbedienung",
+              "sleep_requested": "Schlafmodus gesendet",
+              "sleep_received": "Schlafmodus von Fernbedienung",
+              "timer_1h_requested": "Timer 1 h gesendet",
+              "timer_1h_received": "Timer 1 h von Fernbedienung",
+              "timer_3h_requested": "Timer 3 h gesendet",
+              "timer_3h_received": "Timer 3 h von Fernbedienung",
+              "timer_6h_requested": "Timer 6 h gesendet",
+              "timer_6h_received": "Timer 6 h von Fernbedienung"
+            }
+          }
+        }
+      }
+    }
+  }
+}

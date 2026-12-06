@@ -1,0 +1,221 @@
+"""Config flow: pick RF entities, then learn the remote or enter its address."""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any, override
+
+import probatio
+
+from homeassistant.components.radio_frequency import (
+    ModulationType,
+    RadioFrequencyReceivedSignal,
+    async_get_receivers,
+    async_get_transmitters,
+    async_subscribe_receiver,
+)
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.const import CONF_NAME
+from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er, selector
+
+from .codec import FREQUENCY, KNOWN_FUNCTIONS, Frame, decode_timings, id_byte_xor, next_sequence
+from .const import (
+    CONF_ADDRESS,
+    CONF_CHECK_XOR,
+    CONF_RECEIVER,
+    CONF_SEQUENCE,
+    CONF_TRANSMITTER,
+    DOMAIN,
+)
+
+DEFAULT_NAME = "Philips Olas"
+LEARN_TIMEOUT_S = 60
+# Presses with different sequences and the same check XOR before an address is offered.
+LEARN_PRESSES = 2
+
+
+def _registry_id(hass, entity_id: str) -> str:
+    """Store the registry ID so a renamed entity keeps working."""
+    entry = er.async_get(hass).async_get(entity_id)
+    return entry.id if entry is not None else entity_id
+
+
+class OlasConfigFlow(ConfigFlow, domain=DOMAIN):
+    VERSION = 1
+
+    def __init__(self) -> None:
+        self._name = DEFAULT_NAME
+        self._transmitter: str | None = None
+        self._receiver: str | None = None
+        self._learn_task: asyncio.Task[Frame] | None = None
+        self._learned: Frame | None = None
+
+    @override
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        try:
+            transmitters = async_get_transmitters(self.hass, FREQUENCY, ModulationType.OOK)
+        except HomeAssistantError:
+            return self.async_abort(reason="no_transmitters")
+        if not transmitters:
+            return self.async_abort(
+                reason="no_compatible_transmitters",
+                description_placeholders={"frequency": f"{FREQUENCY / 1_000_000:g} MHz"},
+            )
+        try:
+            receivers = async_get_receivers(self.hass, FREQUENCY, ModulationType.OOK)
+        except HomeAssistantError:
+            receivers = []
+
+        if user_input is not None:
+            self._name = user_input[CONF_NAME]
+            self._transmitter = _registry_id(self.hass, user_input[CONF_TRANSMITTER])
+            receiver = user_input.get(CONF_RECEIVER)
+            self._receiver = _registry_id(self.hass, receiver) if receiver else None
+            if self._receiver is not None:
+                return await self.async_step_method()
+            return await self.async_step_manual()
+
+        schema: dict[Any, Any] = {
+            probatio.Required(CONF_NAME, default=self._name): str,
+            probatio.Required(CONF_TRANSMITTER): selector.EntitySelector(
+                selector.EntitySelectorConfig(include_entities=transmitters)
+            ),
+        }
+        if receivers:
+            schema[probatio.Optional(CONF_RECEIVER)] = selector.EntitySelector(
+                selector.EntitySelectorConfig(include_entities=receivers)
+            )
+        return self.async_show_form(step_id="user", data_schema=probatio.Schema(schema))
+
+    async def async_step_method(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return self.async_show_menu(step_id="method", menu_options=["learn", "manual"])
+
+    async def async_step_learn(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if self._learn_task is None:
+            self._learn_task = self.hass.async_create_task(self._async_learn())
+        if not self._learn_task.done():
+            return self.async_show_progress(
+                step_id="learn", progress_action="learn", progress_task=self._learn_task
+            )
+        task, self._learn_task = self._learn_task, None
+        try:
+            self._learned = task.result()
+        except (TimeoutError, HomeAssistantError):
+            return self.async_show_progress_done(next_step_id="learn_failed")
+        return self.async_show_progress_done(next_step_id="learn_confirm")
+
+    async def _async_learn(self) -> Frame:
+        """Wait for a remote that is not configured yet and shows a stable check XOR."""
+        assert self._receiver is not None
+        configured = {
+            entry.data[CONF_ADDRESS] for entry in self._async_current_entries(include_ignore=False)
+        }
+        found: asyncio.Future[Frame] = self.hass.loop.create_future()
+        presses: dict[int, dict[int, int]] = {}
+
+        @callback
+        def on_signal(signal: RadioFrequencyReceivedSignal) -> None:
+            for frame in decode_timings(signal.timings):
+                if frame.function not in KNOWN_FUNCTIONS or frame.fan_id in configured:
+                    continue
+                seen = presses.setdefault(frame.fan_id, {})
+                seen[frame.sequence] = frame.xor_candidate
+                if (
+                    len(seen) >= LEARN_PRESSES
+                    and len(set(seen.values())) == 1
+                    and not found.done()
+                ):
+                    found.set_result(frame)
+
+        unsubscribe = async_subscribe_receiver(self.hass, self._receiver, on_signal)
+        try:
+            return await asyncio.wait_for(found, LEARN_TIMEOUT_S)
+        finally:
+            unsubscribe()
+
+    async def async_step_learn_failed(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return self.async_show_menu(step_id="learn_failed", menu_options=["learn", "manual"])
+
+    async def async_step_learn_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        assert self._learned is not None
+        frame = self._learned
+        return await self._async_address_step(
+            "learn_confirm",
+            user_input,
+            f"{frame.fan_id:06X}",
+            f"{frame.xor_candidate:02X}",
+            {"address": f"{frame.fan_id:06X}", "check_xor": f"{frame.xor_candidate:02X}"},
+        )
+
+    async def async_step_manual(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return await self._async_address_step("manual", user_input, "", "", None)
+
+    async def _async_address_step(
+        self,
+        step_id: str,
+        user_input: dict[str, Any] | None,
+        address_default: str,
+        check_default: str,
+        placeholders: dict[str, str] | None,
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            address_text = user_input[CONF_ADDRESS].strip().removeprefix("0x")
+            check_text = user_input.get(CONF_CHECK_XOR, "").strip().removeprefix("0x")
+            address_default, check_default = address_text, check_text
+            try:
+                address = int(address_text, 16)
+            except ValueError:
+                address = -1
+            if not 0 <= address <= 0xFFFFFF:
+                errors[CONF_ADDRESS] = "invalid_address"
+            else:
+                try:
+                    check_xor = int(check_text, 16) if check_text else id_byte_xor(address)
+                except ValueError:
+                    check_xor = -1
+                if not 0 <= check_xor <= 0xFF:
+                    errors[CONF_CHECK_XOR] = "invalid_check_xor"
+                else:
+                    return await self._async_create(address, check_xor)
+
+        schema = probatio.Schema(
+            {
+                probatio.Required(CONF_ADDRESS, default=address_default): str,
+                probatio.Optional(CONF_CHECK_XOR, default=check_default): str,
+            }
+        )
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=schema,
+            errors=errors,
+            description_placeholders=placeholders,
+        )
+
+    async def _async_create(self, address: int, check_xor: int) -> ConfigFlowResult:
+        await self.async_set_unique_id(f"{address:06X}")
+        self._abort_if_unique_id_configured()
+        data = {
+            CONF_ADDRESS: address,
+            CONF_CHECK_XOR: check_xor,
+            CONF_TRANSMITTER: self._transmitter,
+            CONF_RECEIVER: self._receiver,
+        }
+        # The fan may ignore a send that repeats the remote's last sequence.
+        if self._learned is not None and self._learned.fan_id == address:
+            data[CONF_SEQUENCE] = next_sequence(self._learned.sequence)
+        return self.async_create_entry(title=self._name, data=data)

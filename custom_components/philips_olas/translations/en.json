@@ -1,0 +1,119 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Philips Olas fan",
+        "description": "Choose the RF entities that reach this fan, e.g. those of an ESPHome RF proxy with a 433 MHz radio.",
+        "data": {
+          "name": "Name",
+          "transmitter": "RF transmitter",
+          "receiver": "RF receiver"
+        },
+        "data_description": {
+          "receiver": "Optional. With a receiver, Home Assistant follows presses on the original remote and can learn its address."
+        }
+      },
+      "method": {
+        "title": "Remote address",
+        "menu_options": {
+          "learn": "Learn from the remote",
+          "manual": "Enter the address"
+        }
+      },
+      "learn_failed": {
+        "title": "No remote heard",
+        "description": "No new remote was heard within 60 seconds. Bring the remote closer to the receiver, or enter the address.",
+        "menu_options": {
+          "learn": "Try again",
+          "manual": "Enter the address"
+        }
+      },
+      "learn_confirm": {
+        "title": "Remote found",
+        "description": "Heard address {address} with check value {check_xor}. Confirm, or correct the values.",
+        "data": {
+          "address": "Address (6 hex digits)",
+          "check_xor": "Check value (2 hex digits)"
+        }
+      },
+      "manual": {
+        "title": "Remote address",
+        "description": "The address and check value are shown by the learn mode of this integration or of the ESPHome component.",
+        "data": {
+          "address": "Address (6 hex digits)",
+          "check_xor": "Check value (2 hex digits)"
+        },
+        "data_description": {
+          "check_xor": "Leave empty to use the XOR of the address bytes. That rule matched every remote checked so far but is not proven."
+        }
+      }
+    },
+    "progress": {
+      "learn": "Press SPEED 1, then SPEED 2 on this fan's remote, a few seconds apart. Waiting up to 60 seconds."
+    },
+    "error": {
+      "invalid_address": "Enter 6 hexadecimal digits.",
+      "invalid_check_xor": "Enter 2 hexadecimal digits."
+    },
+    "abort": {
+      "already_configured": "This remote is already configured.",
+      "no_transmitters": "No RF transmitter found. Set up a device with an RF transmitter first, e.g. an ESPHome RF proxy.",
+      "no_compatible_transmitters": "No RF transmitter supports {frequency} with OOK modulation."
+    }
+  },
+  "entity": {
+    "light": {
+      "light": {
+        "name": "Light"
+      }
+    },
+    "select": {
+      "white_preset": {
+        "name": "White preset",
+        "state": {
+          "warm": "Warm white",
+          "neutral": "Neutral white",
+          "daylight": "Daylight white"
+        }
+      }
+    },
+    "button": {
+      "direction": {
+        "name": "Toggle direction"
+      },
+      "sleep": {
+        "name": "Start sleep mode"
+      },
+      "timer_1h": {
+        "name": "Timer 1 h"
+      },
+      "timer_3h": {
+        "name": "Timer 3 h"
+      },
+      "timer_6h": {
+        "name": "Timer 6 h"
+      }
+    },
+    "event": {
+      "action": {
+        "name": "Action",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "direction_requested": "Direction toggle sent",
+              "direction_received": "Direction toggle from remote",
+              "sleep_requested": "Sleep mode sent",
+              "sleep_received": "Sleep mode from remote",
+              "timer_1h_requested": "Timer 1 h sent",
+              "timer_1h_received": "Timer 1 h from remote",
+              "timer_3h_requested": "Timer 3 h sent",
+              "timer_3h_received": "Timer 3 h from remote",
+              "timer_6h_requested": "Timer 6 h sent",
+              "timer_6h_received": "Timer 6 h from remote"
+            }
+          }
+        }
+      }
+    }
+  }
+}

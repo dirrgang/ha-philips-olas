@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+# Real remote addresses, check values and captures never belong in this repository.
+local/

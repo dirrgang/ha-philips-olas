@@ -1,0 +1,174 @@
+"""Per-fan runtime: sends through an RF transmitter, follows an optional RF receiver."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+import logging
+import time
+from typing import override
+
+from homeassistant.components.radio_frequency import (
+    ModulationType,
+    RadioFrequencyCommand,
+    RadioFrequencyReceivedSignal,
+    async_send_command,
+    async_subscribe_receiver,
+)
+from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.storage import Store
+
+from .codec import COPIES, FREQUENCY, Frame, OlasDevice, decode_timings, encode_timings
+from .const import DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
+
+STORAGE_VERSION = 1
+SAVE_DELAY_S = 5
+
+# Called with the function code and whether it was received (True) or sent (False).
+type Listener = Callable[[int, bool], None]
+
+
+class OlasCommand(RadioFrequencyCommand):
+    """One Olas frame, sent COPIES times back to back like the original remote."""
+
+    def __init__(self, frame: Frame) -> None:
+        super().__init__(
+            frequency=FREQUENCY, modulation=ModulationType.OOK, repeat_count=COPIES - 1
+        )
+        self.frame = frame
+
+    @override
+    def get_raw_timings(self) -> list[int]:
+        return encode_timings(self.frame)
+
+
+class OlasRuntime:
+    """State shared by the entities of one fan."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry_id: str,
+        device: OlasDevice,
+        transmitter: str,
+        receiver: str | None,
+    ) -> None:
+        self.hass = hass
+        self.device = device
+        self.transmitter = transmitter
+        self.receiver = receiver
+        self.available = False
+        self._store: Store[dict] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}")
+        self._send_lock = asyncio.Lock()
+        self._listeners: set[Listener] = set()
+        self._availability_listeners: set[Callable[[], None]] = set()
+        self._unsub_receiver: Callable[[], None] | None = None
+        self._unsub_tracking: Callable[[], None] | None = None
+
+    async def async_start(self) -> None:
+        """Restore the last estimate and sequence, then follow the RF entities."""
+        if (data := await self._store.async_load()) is not None:
+            estimate = self.device.estimate
+            self.device.sequence = data.get("sequence", self.device.sequence) & 0x03
+            estimate.fan_on = data.get("fan_on", estimate.fan_on)
+            estimate.fan_speed = data.get("fan_speed", estimate.fan_speed)
+            estimate.light_on = data.get("light_on", estimate.light_on)
+            estimate.white_preset = data.get("white_preset", estimate.white_preset)
+        tracked = [self.transmitter] + ([self.receiver] if self.receiver else [])
+        self._unsub_tracking = async_track_state_change_event(
+            self.hass, tracked, self._on_rf_state_change
+        )
+        self._update_rf()
+
+    async def async_stop(self) -> None:
+        if self._unsub_tracking is not None:
+            self._unsub_tracking()
+            self._unsub_tracking = None
+        self._unsubscribe_receiver()
+        await self._store.async_save(self._data())
+
+    @callback
+    def add_listener(self, listener: Listener) -> Callable[[], None]:
+        self._listeners.add(listener)
+        return lambda: self._listeners.discard(listener)
+
+    @callback
+    def add_availability_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        self._availability_listeners.add(listener)
+        return lambda: self._availability_listeners.discard(listener)
+
+    async def async_send(self, function: int) -> None:
+        """Hand one press to the transmitter. Success means submitted, not delivered."""
+        async with self._send_lock:
+            frame = self.device.frame_for(function)
+            await async_send_command(self.hass, self.transmitter, OlasCommand(frame))
+            self.device.commit(function)
+        self._save()
+        self._notify(function, received=False)
+
+    def _data(self) -> dict:
+        estimate = self.device.estimate
+        return {
+            "sequence": self.device.sequence,
+            "fan_on": estimate.fan_on,
+            "fan_speed": estimate.fan_speed,
+            "light_on": estimate.light_on,
+            "white_preset": estimate.white_preset,
+        }
+
+    @callback
+    def _save(self) -> None:
+        self._store.async_delay_save(self._data, SAVE_DELAY_S)
+
+    @callback
+    def _notify(self, function: int, received: bool) -> None:
+        for listener in tuple(self._listeners):
+            listener(function, received)
+
+    @callback
+    def _on_rf_state_change(self, event: Event[EventStateChangedData]) -> None:
+        self._update_rf()
+
+    def _is_available(self, entity_id: str) -> bool:
+        # An RF entity's state is the time of its last signal, or unknown before the first.
+        state = self.hass.states.get(entity_id)
+        return state is not None and state.state != STATE_UNAVAILABLE
+
+    @callback
+    def _update_rf(self) -> None:
+        available = self._is_available(self.transmitter)
+        if available != self.available:
+            self.available = available
+            for listener in tuple(self._availability_listeners):
+                listener()
+        if self.receiver is None:
+            return
+        if not self._is_available(self.receiver):
+            # Gone or reloaded: the next available state subscribes to the new entity.
+            self._unsubscribe_receiver()
+        elif self._unsub_receiver is None:
+            try:
+                self._unsub_receiver = async_subscribe_receiver(
+                    self.hass, self.receiver, self._on_signal
+                )
+            except HomeAssistantError as err:
+                _LOGGER.debug("Receiver %s not ready: %s", self.receiver, err)
+
+    @callback
+    def _unsubscribe_receiver(self) -> None:
+        if self._unsub_receiver is not None:
+            self._unsub_receiver()
+            self._unsub_receiver = None
+
+    @callback
+    def _on_signal(self, signal: RadioFrequencyReceivedSignal) -> None:
+        now = time.monotonic()
+        for frame in decode_timings(signal.timings):
+            if self.device.accept(frame, now):
+                self._save()
+                self._notify(frame.function, received=True)

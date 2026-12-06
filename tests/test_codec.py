@@ -1,0 +1,105 @@
+"""Codec and per-fan state, without Home Assistant. Synthetic IDs only."""
+
+import importlib.util
+import pathlib
+import sys
+
+import pytest
+
+_PATH = pathlib.Path(__file__).parents[1] / "custom_components" / "philips_olas" / "codec.py"
+_SPEC = importlib.util.spec_from_file_location("olas_codec", _PATH)
+codec = importlib.util.module_from_spec(_SPEC)
+sys.modules[_SPEC.name] = codec  # dataclasses look the module up
+_SPEC.loader.exec_module(codec)
+
+# docs/protocol.md of esphome-philips-olas: ID 0x123456, check XOR 0x70.
+FAN_ID = 0x123456
+CHECK_XOR = 0x70
+
+
+def timings_for(function, sequence, copies=1, idle_end=True):
+    frame = codec.encode_frame(FAN_ID, function, sequence, CHECK_XOR)
+    timings = codec.encode_timings(frame) * copies
+    if idle_end:
+        timings[-1] = -10000  # ESPHome ends a batch with the idle marker
+    return timings
+
+
+def test_protocol_example():
+    frame = codec.encode_frame(FAN_ID, 0x40, 2, CHECK_XOR)
+    assert (frame.command, frame.check) == (0x42, 0x32)
+    assert codec.id_byte_xor(FAN_ID) == CHECK_XOR
+
+
+def test_encode_timings_shape():
+    timings = codec.encode_timings(codec.encode_frame(FAN_ID, 0x7C, 1, CHECK_XOR))
+    assert len(timings) == codec.FRAME_TIMINGS
+    assert all((value > 0) == (index % 2 == 0) for index, value in enumerate(timings))
+
+
+def test_round_trip_every_function_and_sequence():
+    for function in codec.KNOWN_FUNCTIONS:
+        for sequence in range(4):
+            [frame] = codec.decode_timings(timings_for(function, sequence))
+            assert (frame.fan_id, frame.function, frame.sequence) == (FAN_ID, function, sequence)
+            assert frame.xor_candidate == CHECK_XOR
+
+
+def test_truncated_batch_with_noise():
+    one = codec.encode_timings(codec.encode_frame(FAN_ID, 0x7C, 3, CHECK_XOR))
+    batch = [300, -500, 9000, -200] + (one * 5)[:385]  # receiver cut at 192 symbols
+    frames = codec.decode_timings(batch)
+    assert len(frames) == 4
+    assert {frame.raw for frame in frames} == {frames[0].raw}
+
+
+def test_noise_only():
+    assert codec.decode_timings([500, -500] * 200) == []
+    assert codec.decode_timings([]) == []
+
+
+def test_rejects_invalid_input():
+    with pytest.raises(ValueError):
+        codec.encode_frame(0x1000000, 0x40, 0, CHECK_XOR)
+    with pytest.raises(ValueError):
+        codec.encode_frame(FAN_ID, 0xFC, 0, CHECK_XOR)
+
+
+def test_device_send_advances_sequence_and_estimate():
+    device = codec.OlasDevice(FAN_ID, CHECK_XOR, sequence=2)
+    frame = device.frame_for(codec.SPEED_FUNCTIONS[3])
+    assert frame.sequence == 2
+    device.commit(codec.SPEED_FUNCTIONS[3])
+    assert device.sequence == 1
+    assert (device.estimate.fan_on, device.estimate.fan_speed) == (True, 3)
+    device.commit(codec.SPEED_FUNCTIONS[0])
+    assert (device.estimate.fan_on, device.estimate.fan_speed) == (False, 3)
+
+
+def test_device_accepts_presses_and_drops_copies():
+    device = codec.OlasDevice(FAN_ID, CHECK_XOR)
+    [frame] = codec.decode_timings(timings_for(codec.LIGHT_ON, 0))
+    assert device.accept(frame, 10.0)
+    assert not device.accept(frame, 10.2)  # copy of the same press
+    assert device.estimate.light_on
+    assert device.sequence == 3  # follows the remote: next after 0
+    [repeat] = codec.decode_timings(timings_for(codec.LIGHT_ON, 3))
+    assert device.accept(repeat, 10.3)  # same key again: new sequence, new press
+    assert device.accept(frame, 11.0)  # same frame after the window counts again
+
+
+def test_device_ignores_other_remotes_and_bad_checks():
+    device = codec.OlasDevice(FAN_ID, CHECK_XOR)
+    other = codec.encode_frame(0x654321, 0x40, 0, CHECK_XOR)
+    bad = codec.Frame(FAN_ID, 0x40, 0x00)
+    assert not device.accept(other, 1.0)
+    assert not device.accept(bad, 1.0)
+    assert device.estimate.fan_on is False
+
+
+def test_device_white_preset_and_sleep():
+    device = codec.OlasDevice(FAN_ID, CHECK_XOR)
+    device.commit(codec.WHITE_PRESETS[1])
+    assert device.estimate.white_preset == 1
+    device.commit(codec.SLEEP)
+    assert device.estimate.fan_on and device.estimate.fan_speed == 1
