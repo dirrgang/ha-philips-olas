@@ -1,7 +1,7 @@
 # Philips Olas for Home Assistant
 
 [![Release](https://img.shields.io/github/v/release/dirrgang/ha-philips-olas)](https://github.com/dirrgang/ha-philips-olas/releases/latest)
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](#installation)
+[![Marketplace: custom repository](https://img.shields.io/badge/Marketplace-custom%20repository-41BDF5.svg)](#installation)
 [![Home Assistant 2026.12+](https://img.shields.io/badge/Home%20Assistant-2026.12%2B-41BDF5?logo=homeassistant&logoColor=white)](#requirements)
 [![Home Assistant validation](https://github.com/dirrgang/ha-philips-olas/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/dirrgang/ha-philips-olas/actions/workflows/validate.yml)
 [![CI](https://github.com/dirrgang/ha-philips-olas/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dirrgang/ha-philips-olas/actions/workflows/ci.yml)
@@ -106,19 +106,21 @@ component that runs the fan protocol on the gateway itself, independent of Home
 Assistant. One gateway can serve fans of both kinds, but never control the same fan
 from both (see [Limitations](#limitations)).
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
-### With HACS (recommended)
+### From the Marketplace (recommended)
 
-[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=dirrgang&repository=ha-philips-olas&category=integration)
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dirrgang&repository=ha-philips-olas&category=integration)
 
-Philips Olas isn't in the default HACS catalog, so it's added as a custom repository.
+Philips Olas isn't in the Marketplace catalog yet, so it's added as a custom repository.
+This needs the Marketplace's GitHub connection.
 
-1. Select the button above and confirm adding the repository. Or open **HACS**, select
-   **⋮ → Custom repositories**, enter `https://github.com/dirrgang/ha-philips-olas` and
-   choose **Integration**.
-2. Open **Philips Olas** in HACS and select **Download**.
-3. Restart Home Assistant.
+1. Select the button above and confirm adding the repository. Or open
+   **Settings → Marketplace** and add `dirrgang/ha-philips-olas` as a custom repository
+   of the type **Integration**.
+2. Open **Philips Olas** in the Marketplace and install it.
+3. Restart Home Assistant if the Marketplace asks for it.
 
 ### Manual installation
 
@@ -126,6 +128,7 @@ Download the [latest release](https://github.com/dirrgang/ha-philips-olas/releas
 copy the `custom_components/philips_olas` folder into the `custom_components` folder of
 your Home Assistant configuration, and restart Home Assistant.
 
+<!-- ha-marketplace:exclude-end -->
 ## Setup
 
 [![Open your Home Assistant instance and start setting up Philips Olas.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=philips_olas)
