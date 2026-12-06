@@ -1,13 +1,17 @@
 {
   "domain": "philips_olas",
   "name": "Philips Olas",
-  "codeowners": ["@dirrgang"],
+  "codeowners": [
+    "@dirrgang"
+  ],
   "config_flow": true,
-  "dependencies": ["radio_frequency"],
+  "dependencies": [
+    "radio_frequency"
+  ],
   "documentation": "https://github.com/dirrgang/ha-philips-olas",
   "integration_type": "device",
   "iot_class": "assumed_state",
   "issue_tracker": "https://github.com/dirrgang/ha-philips-olas/issues",
   "requirements": [],
-  "version": "0.0.0"
+  "version": "0.1.0"
 }
