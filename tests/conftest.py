@@ -129,9 +129,10 @@ async def fan(hass: HomeAssistant, rf: tuple[StubTransmitter, StubReceiver]) -> 
             ("action", "event"),
             ("direction", "button"),
             ("sleep", "button"),
+            ("white_preset", "select"),
         )
         if (entity_id := registry.async_get_entity_id(platform, DOMAIN, f"{FAN_ID:06X}_{key}"))
     }
-    assert len(entity_ids) == 5
+    assert len(entity_ids) == 6
     [entry] = hass.config_entries.async_entries(DOMAIN)
     return Fan(tx, rx, entry.runtime_data, entity_ids)

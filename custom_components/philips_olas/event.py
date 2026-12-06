@@ -14,6 +14,9 @@ from .entity import OlasEntity
 # event is not evidence of an active mode or timer.
 EVENT_TYPES = [f"{key}_{kind}" for key in ACTIONS for kind in ("requested", "received")]
 
+# Events are pushed by the runtime; the platform has no actions or updates.
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
