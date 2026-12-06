@@ -17,12 +17,6 @@ The fan protocol lives in Home Assistant; the radio only sends and receives raw 
 Any `radio_frequency` transmitter that supports 434 MHz OOK works, for example an
 ESPHome device with a CC1101 acting as an RF proxy ([gateway](#gateway)).
 
-> [!WARNING]
-> **Status: early.** Tested on one fan through the [gateway](#gateway) below
-> (ESP32-S2 Mini): fan, light, white presets, direction, sleep mode and following the
-> remote work. Timers and a few edge cases are still open
-> ([#4](https://github.com/dirrgang/ha-philips-olas/issues/4)).
-
 ## Highlights
 
 - **No fan-specific firmware:** uses the `radio_frequency` entities Home Assistant
