@@ -44,9 +44,11 @@ class StubReceiver(RadioFrequencyReceiverEntity):
     def supported_frequency_ranges(self) -> list[tuple[int, int]]:
         return [FREQUENCY_RANGE]
 
-    def press(self, function: int, sequence: int) -> None:
+    def press(
+        self, function: int, sequence: int, fan_id: int = FAN_ID, check_xor: int = CHECK_XOR
+    ) -> None:
         """A press on the original remote: copies cut at the gateway's 385-timing limit."""
-        frame = codec.encode_frame(FAN_ID, function, sequence, CHECK_XOR)
+        frame = codec.encode_frame(fan_id, function, sequence, check_xor)
         self.replay(codec.encode_timings(frame) * 5)
 
     def replay(self, timings: list[int]) -> None:

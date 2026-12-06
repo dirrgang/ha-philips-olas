@@ -1,4 +1,7 @@
-"""Config flow: pick RF entities, then learn the remote or enter its address."""
+"""Config flow: pick RF entities, then learn the remote or enter its address.
+
+Reconfigure changes either the RF entities or the address and check value of a fan.
+"""
 
 from __future__ import annotations
 
@@ -13,7 +16,13 @@ from homeassistant.components.radio_frequency import (
     async_get_transmitters,
     async_subscribe_receiver,
 )
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
+    ConfigEntry,
+    ConfigEntryState,
+    ConfigFlow,
+    ConfigFlowResult,
+)
 from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -29,6 +38,7 @@ from .const import (
     CONF_TRANSMITTER,
     DOMAIN,
 )
+from .runtime import async_store_sequence
 
 DEFAULT_NAME = "Philips Olas"
 LEARN_TIMEOUT_S = 60
@@ -85,6 +95,29 @@ class OlasConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        return self.async_show_menu(
+            step_id="reconfigure",
+            menu_options=["reconfigure_rf", "reconfigure_address"],
+            description_placeholders={"name": self._get_reconfigure_entry().title},
+        )
+
+    async def async_step_reconfigure_address(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Learn or enter a new address or check value; RF entities and estimate are kept."""
+        entry = self._get_reconfigure_entry()
+        registry = er.async_get(self.hass)
+        self._transmitter = entry.data[CONF_TRANSMITTER]
+        receiver = entry.data.get(CONF_RECEIVER)
+        # Learning needs a receiver that still exists.
+        self._receiver = receiver if receiver and registry.async_get(receiver) else None
+        if self._receiver is not None:
+            return await self.async_step_method()
+        return await self.async_step_manual()
+
+    async def async_step_reconfigure_rf(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         """Pick other RF entities; address, check value and sequence are kept."""
         entry = self._get_reconfigure_entry()
         rf = self._rf_entities()
@@ -110,7 +143,7 @@ class OlasConfigFlow(ConfigFlow, domain=DOMAIN):
             probatio.Schema(_rf_schema(transmitters, receivers)), current
         )
         return self.async_show_form(
-            step_id="reconfigure",
+            step_id="reconfigure_rf",
             data_schema=schema,
             description_placeholders={"name": entry.title},
         )
@@ -155,11 +188,13 @@ class OlasConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_progress_done(next_step_id="learn_confirm")
 
     async def _async_learn(self) -> Frame:
-        """Wait for a remote that is not configured yet and shows a stable check XOR."""
+        """Wait for a remote that is not configured yet and shows a stable check XOR.
+
+        When reconfiguring, the remote of the fan itself counts as new, so its check value
+        can be learned again.
+        """
         assert self._receiver is not None
-        configured = {
-            entry.data[CONF_ADDRESS] for entry in self._async_current_entries(include_ignore=False)
-        }
+        configured = {entry.data[CONF_ADDRESS] for entry in self._other_entries()}
         found: asyncio.Future[Frame] = self.hass.loop.create_future()
         presses: dict[int, dict[int, int]] = {}
 
@@ -198,7 +233,20 @@ class OlasConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_manual(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return await self._async_address_step("manual", user_input, "", "", None)
+        address, check = "", ""
+        if self.source == SOURCE_RECONFIGURE:
+            data = self._get_reconfigure_entry().data
+            address, check = f"{data[CONF_ADDRESS]:06X}", f"{data[CONF_CHECK_XOR]:02X}"
+        return await self._async_address_step("manual", user_input, address, check, None)
+
+    def _other_entries(self) -> list[ConfigEntry]:
+        """Configured fans, without the one being reconfigured."""
+        own = self._get_reconfigure_entry().entry_id if self.source == SOURCE_RECONFIGURE else None
+        return [
+            entry
+            for entry in self._async_current_entries(include_ignore=False)
+            if entry.entry_id != own
+        ]
 
     async def _async_address_step(
         self,
@@ -242,7 +290,15 @@ class OlasConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders=placeholders,
         )
 
+    def _learned_sequence(self, address: int) -> int | None:
+        # The fan may ignore a send that repeats the remote's last sequence.
+        if self._learned is not None and self._learned.fan_id == address:
+            return next_sequence(self._learned.sequence)
+        return None
+
     async def _async_create(self, address: int, check_xor: int) -> ConfigFlowResult:
+        if self.source == SOURCE_RECONFIGURE:
+            return await self._async_update_address(address, check_xor)
         await self.async_set_unique_id(f"{address:06X}")
         self._abort_if_unique_id_configured()
         data = {
@@ -251,7 +307,25 @@ class OlasConfigFlow(ConfigFlow, domain=DOMAIN):
             CONF_TRANSMITTER: self._transmitter,
             CONF_RECEIVER: self._receiver,
         }
-        # The fan may ignore a send that repeats the remote's last sequence.
-        if self._learned is not None and self._learned.fan_id == address:
-            data[CONF_SEQUENCE] = next_sequence(self._learned.sequence)
+        if (sequence := self._learned_sequence(address)) is not None:
+            data[CONF_SEQUENCE] = sequence
         return self.async_create_entry(title=self._name, data=data)
+
+    async def _async_update_address(self, address: int, check_xor: int) -> ConfigFlowResult:
+        """Store the new values and reload; setup migrates entity and device IDs."""
+        entry = self._get_reconfigure_entry()
+        unique_id = f"{address:06X}"
+        if any(other.unique_id == unique_id for other in self._other_entries()):
+            return self.async_abort(reason="already_configured")
+        data: dict[str, Any] = {CONF_ADDRESS: address, CONF_CHECK_XOR: check_xor}
+        if (sequence := self._learned_sequence(address)) is not None:
+            data[CONF_SEQUENCE] = sequence
+            # The stored sequence wins over the entry data at setup. A loaded fan saves its
+            # own sequence when it is unloaded for the reload.
+            if entry.state is ConfigEntryState.LOADED:
+                entry.runtime_data.device.sequence = sequence
+            else:
+                await async_store_sequence(self.hass, entry.entry_id, sequence)
+        return self.async_update_reload_and_abort(
+            entry, unique_id=unique_id, data_updates=data
+        )

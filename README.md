@@ -140,9 +140,14 @@ your Home Assistant configuration, and restart Home Assistant.
    Or choose **Enter the address** and enter the remote address (and the check value,
    if it does not follow the address-byte rule).
 
-Add the integration once per fan. To use other RF entities later, e.g. after replacing
-or reflashing the gateway, select **⋮ → Reconfigure** on the entry; the address, check
-value and sequence are kept.
+Add the integration once per fan. To change a fan later, select **⋮ → Reconfigure** on
+the entry; entities, history and automations are kept:
+
+- **RF transmitter and receiver**, e.g. after replacing or reflashing the gateway. The
+  address, check value and sequence are kept.
+- **Remote address and check value**, e.g. after a wrong check value or with a new remote.
+  Learn it from the remote or enter it, as in the setup. A learned remote also sets the
+  sequence; the fan and light state are kept.
 
 ## Entities
 
@@ -196,9 +201,8 @@ The log (**Settings → System → Logs**) then shows, per fan:
   has just sent).
 
 A batch with timings but no complete frame points to reception problems. If every press
-on the remote is dropped as `wrong check value`, the configured check value is wrong.
-**Reconfigure** keeps it: delete the entry and add the fan again, learning from the
-remote or entering the check value. The log never
+on the remote is dropped as `wrong check value`, the configured check value is wrong:
+correct it with **Reconfigure → Remote address and check value**. The log never
 contains the remote address, the check value or raw timings, and frames of other remotes
 are not described. Still read the log before posting it: it contains your entity and
 fan names. Remove the `logger` entry again afterwards.

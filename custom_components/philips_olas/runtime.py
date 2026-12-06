@@ -59,6 +59,18 @@ class OlasCommand(RadioFrequencyCommand):  # type: ignore[misc]
         return encode_timings(self.frame)
 
 
+def _store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}")
+
+
+async def async_store_sequence(hass: HomeAssistant, entry_id: str, sequence: int) -> None:
+    """Set the stored sequence of a fan that is not loaded; the next setup uses it."""
+    store = _store(hass, entry_id)
+    data = await store.async_load() or {}
+    data["sequence"] = sequence & 0x03
+    await store.async_save(data)
+
+
 class OlasRuntime:
     """State shared by the entities of one fan."""
 
@@ -77,7 +89,7 @@ class OlasRuntime:
         self.transmitter = transmitter
         self.receiver = receiver
         self.available = False
-        self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}")
+        self._store = _store(hass, entry_id)
         self._send_lock = asyncio.Lock()
         self._listeners: set[Listener] = set()
         self._availability_listeners: set[Callable[[], None]] = set()
