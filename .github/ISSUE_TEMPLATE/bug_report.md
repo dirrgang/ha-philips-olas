@@ -11,7 +11,7 @@ do not apply.
 
 - Home Assistant version:
 - Philips Olas integration version:
-- Installation method: HACS or manual
+- Installation method: Marketplace or manual
 - RF transmitter and receiver (e.g. ESPHome with CC1101, firmware version):
 - Fan model (as printed on the fan or remote):
 
