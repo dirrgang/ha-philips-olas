@@ -326,6 +326,4 @@ class OlasConfigFlow(ConfigFlow, domain=DOMAIN):
                 entry.runtime_data.device.sequence = sequence
             else:
                 await async_store_sequence(self.hass, entry.entry_id, sequence)
-        return self.async_update_reload_and_abort(
-            entry, unique_id=unique_id, data_updates=data
-        )
+        return self.async_update_reload_and_abort(entry, unique_id=unique_id, data_updates=data)
