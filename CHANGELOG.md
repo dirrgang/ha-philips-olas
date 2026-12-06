@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/dirrgang/ha-philips-olas/compare/v0.3.0...v0.4.0) (2026-12-06)
+
+
+### Features
+
+* change the address and check value of a configured fan ([#18](https://github.com/dirrgang/ha-philips-olas/issues/18)) ([9d66de6](https://github.com/dirrgang/ha-philips-olas/commit/9d66de68b5eae391282e16e8a7fdb7c15ee20bb7))
+* log sends, received frames and drop reasons at debug level ([#14](https://github.com/dirrgang/ha-philips-olas/issues/14)) ([f9587f0](https://github.com/dirrgang/ha-philips-olas/commit/f9587f0d0c379edbb06eb96975e0598851d2ec7c))
+* meet the Bronze tier of the integration quality scale ([#19](https://github.com/dirrgang/ha-philips-olas/issues/19)) ([3f5bd01](https://github.com/dirrgang/ha-philips-olas/commit/3f5bd014c593a77254cb6e6f12e34a7619790547))
+* meet the Gold tier of the integration quality scale ([#22](https://github.com/dirrgang/ha-philips-olas/issues/22)) ([8503685](https://github.com/dirrgang/ha-philips-olas/commit/8503685029e8d4552a1fa0e9deff323cf002a79f))
+* meet the Silver tier of the integration quality scale ([#20](https://github.com/dirrgang/ha-philips-olas/issues/20)) ([124b8b5](https://github.com/dirrgang/ha-philips-olas/commit/124b8b50decf62b97666973d7f5d6c96039f8d19))
+
 ## [0.3.0](https://github.com/dirrgang/ha-philips-olas/compare/v0.2.0...v0.3.0) (2026-12-06)
 
 
