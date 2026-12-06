@@ -96,7 +96,9 @@ radio_frequency:
 - The same radio settings are also available as the `olas-cc1101.yaml` and
   `olas-rf-proxy.yaml` packages of
   [esphome-philips-olas](https://github.com/dirrgang/esphome-philips-olas) (transmitter
-  id `olas_tx` there).
+  id `olas_tx` and entity names "RF Gateway Transmitter"/"RF Gateway Receiver" there).
+- **Other entity names** in ESPHome create new entities in Home Assistant. Select them
+  with **Reconfigure** on the Philips Olas entry ([Setup](#setup)).
 
 **Protocol on the ESP instead?** esphome-philips-olas also provides an `olas:` ESPHome
 component that runs the fan protocol on the gateway itself, independent of Home
@@ -134,7 +136,9 @@ your Home Assistant configuration, and restart Home Assistant.
    Or choose **Enter the address** and enter the remote address (and the check value,
    if it does not follow the address-byte rule).
 
-Add the integration once per fan.
+Add the integration once per fan. To use other RF entities later, e.g. after replacing
+or reflashing the gateway, select **⋮ → Reconfigure** on the entry; the address, check
+value and sequence are kept.
 
 ## Entities
 
