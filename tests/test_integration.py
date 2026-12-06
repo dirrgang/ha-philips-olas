@@ -4,67 +4,13 @@ from __future__ import annotations
 
 import asyncio
 
-import pytest
-from homeassistant.components.radio_frequency import (
-    DATA_COMPONENT,
-    RadioFrequencyCommand,
-    RadioFrequencyReceivedSignal,
-    RadioFrequencyReceiverEntity,
-    RadioFrequencyTransmitterEntity,
-)
+from conftest import StubReceiver, StubTransmitter
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry
-from homeassistant.setup import async_setup_component
-from test_codec import CHECK_XOR, FAN_ID
 
 from custom_components.philips_olas import codec
 from custom_components.philips_olas.const import DOMAIN
-
-
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
-    """Load the integration from custom_components/."""
-
-
-class StubTransmitter(RadioFrequencyTransmitterEntity):
-    _attr_name = "Stub transmitter"
-    _attr_unique_id = "stub_tx"
-
-    def __init__(self) -> None:
-        self.sent: list[RadioFrequencyCommand] = []
-
-    @property
-    def supported_frequency_ranges(self):
-        return [(433_000_000, 435_000_000)]
-
-    async def async_send_command(self, command: RadioFrequencyCommand) -> None:
-        self.sent.append(command)
-
-
-class StubReceiver(RadioFrequencyReceiverEntity):
-    _attr_name = "Stub receiver"
-    _attr_unique_id = "stub_rx"
-
-    @property
-    def supported_frequency_ranges(self):
-        return [(433_000_000, 435_000_000)]
-
-    def press(self, function: int, sequence: int) -> None:
-        one = codec.encode_timings(codec.encode_frame(FAN_ID, function, sequence, CHECK_XOR))
-        self._handle_received_signal(RadioFrequencyReceivedSignal(timings=(one * 5)[:385]))
-
-
-@pytest.fixture
-async def rf(hass: HomeAssistant) -> tuple[StubTransmitter, StubReceiver]:
-    """Set up radio_frequency with a stub transmitter and receiver."""
-    # radio_frequency depends on websocket_api/http; the test does not need them.
-    hass.config.components.update({"http", "websocket_api"})
-    assert await async_setup_component(hass, "radio_frequency", {})
-    tx, rx = StubTransmitter(), StubReceiver()
-    await hass.data[DATA_COMPONENT].async_add_entities([tx, rx])
-    await hass.async_block_till_done()
-    return tx, rx
 
 
 async def test_learn_control_and_follow(

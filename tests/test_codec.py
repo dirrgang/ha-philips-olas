@@ -1,12 +1,9 @@
 """Codec and per-fan state, without a running Home Assistant. Synthetic IDs only."""
 
 import pytest
+from conftest import CHECK_XOR, FAN_ID
 
 from custom_components.philips_olas import codec
-
-# docs/protocol.md of esphome-philips-olas: ID 0x123456, check XOR 0x70.
-FAN_ID = 0x123456
-CHECK_XOR = 0x70
 
 
 def timings_for(function, sequence, copies=1, idle_end=True):
@@ -111,3 +108,25 @@ def test_codec_has_no_home_assistant_imports():
         for alias in node.names
     } | {node.module or "" for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
     assert not any(module.split(".")[0] == "homeassistant" for module in modules)
+
+
+def test_own_echo_is_dropped_within_window():
+    device = codec.OlasDevice(FAN_ID, CHECK_XOR, sequence=2)
+    frame = device.frame_for(codec.ACTIONS["direction"])
+    device.note_sent(frame, 10.0)
+    device.commit(codec.ACTIONS["direction"])
+    assert not device.accept(frame, 10.0 + codec.OWN_ECHO_WINDOW_S - 0.01)
+    assert device.sequence == 1  # advanced once, by the send
+    # A different function in the window is a press on the remote.
+    other = codec.encode_frame(FAN_ID, codec.SLEEP, frame.sequence, CHECK_XOR)
+    assert device.accept(other, 10.5)
+    # The same frame after the window is a press on the remote again.
+    assert device.accept(frame, 10.0 + codec.OWN_ECHO_WINDOW_S + 0.01)
+
+
+def test_note_sent_none_forgets_the_frame():
+    device = codec.OlasDevice(FAN_ID, CHECK_XOR, sequence=2)
+    frame = device.frame_for(codec.LIGHT_ON)
+    device.note_sent(frame, 10.0)
+    device.note_sent(None, 10.1)  # the send failed
+    assert device.accept(frame, 10.2)
