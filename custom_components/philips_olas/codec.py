@@ -151,10 +151,7 @@ class OlasDevice:
         another sequence value is a new press."""
         if frame.fan_id != self.address or frame.check != frame.command ^ self.check_xor:
             return False
-        if (
-            frame.raw == self._last_raw
-            and now - self._last_seen < DUPLICATE_WINDOW_S
-        ):
+        if frame.raw == self._last_raw and now - self._last_seen < DUPLICATE_WINDOW_S:
             return False
         self._last_raw = frame.raw
         self._last_seen = now

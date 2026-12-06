@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
 import logging
 import time
-from typing import override
+from collections.abc import Callable
+from typing import Any, override
 
 from homeassistant.components.radio_frequency import (
     ModulationType,
@@ -33,7 +33,8 @@ SAVE_DELAY_S = 5
 type Listener = Callable[[int, bool], None]
 
 
-class OlasCommand(RadioFrequencyCommand):
+# rf_protocols ships no type information, so mypy sees the base class as Any.
+class OlasCommand(RadioFrequencyCommand):  # type: ignore[misc]
     """One Olas frame, sent COPIES times back to back like the original remote."""
 
     def __init__(self, frame: Frame) -> None:
@@ -63,7 +64,7 @@ class OlasRuntime:
         self.transmitter = transmitter
         self.receiver = receiver
         self.available = False
-        self._store: Store[dict] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}")
+        self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}")
         self._send_lock = asyncio.Lock()
         self._listeners: set[Listener] = set()
         self._availability_listeners: set[Callable[[], None]] = set()
@@ -111,7 +112,7 @@ class OlasRuntime:
         self._save()
         self._notify(function, received=False)
 
-    def _data(self) -> dict:
+    def _data(self) -> dict[str, Any]:
         estimate = self.device.estimate
         return {
             "sequence": self.device.sequence,

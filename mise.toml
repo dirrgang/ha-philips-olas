@@ -1,0 +1,56 @@
+[tools]
+python = "3.14"
+uv = "0.13.5"
+prek = "0.5.2"
+
+[env]
+# Use the mise-pinned interpreter, not an older uv-managed one.
+UV_PYTHON_PREFERENCE = "only-system"
+
+[tasks.sync]
+description = "Synchronize the locked development environment"
+run = "uv sync --locked --all-groups"
+
+[tasks.setup]
+description = "Set up the development environment"
+depends = ["sync"]
+run = "prek install"
+
+[tasks.lint]
+description = "Run Ruff lint and formatting checks"
+depends = ["sync"]
+run = [
+    "uv run --no-sync ruff check .",
+    "uv run --no-sync ruff format --check .",
+]
+
+[tasks.fix]
+description = "Apply Ruff fixes and formatting"
+depends = ["sync"]
+run = [
+    "uv run --no-sync ruff check --fix .",
+    "uv run --no-sync ruff format .",
+]
+
+[tasks.typecheck]
+description = "Run strict mypy on the integration"
+depends = ["sync"]
+run = "uv run --no-sync mypy"
+
+[tasks.test]
+description = "Run tests with coverage"
+depends = ["sync"]
+run = "uv run --no-sync pytest --cov=custom_components.philips_olas --cov-report=term-missing"
+
+[tasks.hassfest]
+description = "Run the official hassfest validator image against this repository"
+run = "docker run --rm -v \"$PWD:/github/workspace\" ghcr.io/home-assistant/hassfest"
+
+[tasks.hooks]
+description = "Run all prek hooks on all files (private-data guard, file checks, zizmor)"
+depends = ["sync"]
+run = "prek run --all-files --show-diff-on-failure"
+
+[tasks.check]
+description = "Run all quality gates"
+depends = ["lint", "typecheck", "test"]
