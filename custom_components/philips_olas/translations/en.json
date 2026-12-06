@@ -135,5 +135,20 @@
         }
       }
     }
+  },
+  "exceptions": {
+    "transmitter_not_found": {
+      "message": "The RF transmitter of {name} no longer exists. Select Reconfigure on the Philips Olas entry and choose the transmitter that reaches this fan now."
+    }
+  },
+  "issues": {
+    "transmitter_missing": {
+      "title": "RF transmitter of {name} not found",
+      "description": "The RF transmitter selected for {name} no longer exists, e.g. because the gateway was replaced or flashed with other entity names. The fan cannot be controlled.\n\nGo to **Settings → Devices & services → Philips Olas**, select **⋮ → Reconfigure** on the entry of {name}, choose **RF transmitter and receiver** and select the entities that reach this fan now."
+    },
+    "receiver_missing": {
+      "title": "RF receiver of {name} not found",
+      "description": "The RF receiver selected for {name} no longer exists. The fan can still be controlled, but presses on the original remote are not followed.\n\nGo to **Settings → Devices & services → Philips Olas**, select **⋮ → Reconfigure** on the entry of {name}, choose **RF transmitter and receiver** and select the receiver that reaches this fan now, or none."
+    }
   }
 }

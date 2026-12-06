@@ -135,5 +135,20 @@
         }
       }
     }
+  },
+  "exceptions": {
+    "transmitter_not_found": {
+      "message": "Der RF-Sender von {name} existiert nicht mehr. Wähle beim Philips-Olas-Eintrag Neu konfigurieren und den Sender, der diesen Ventilator jetzt erreicht."
+    }
+  },
+  "issues": {
+    "transmitter_missing": {
+      "title": "RF-Sender von {name} nicht gefunden",
+      "description": "Der für {name} gewählte RF-Sender existiert nicht mehr, z. B. weil das Gateway ersetzt oder mit anderen Entitätsnamen geflasht wurde. Der Ventilator lässt sich nicht steuern.\n\nÖffne **Einstellungen → Geräte & Dienste → Philips Olas**, wähle beim Eintrag von {name} **⋮ → Neu konfigurieren**, dann **RF-Sender und -Empfänger**, und wähle die Entitäten, die diesen Ventilator jetzt erreichen."
+    },
+    "receiver_missing": {
+      "title": "RF-Empfänger von {name} nicht gefunden",
+      "description": "Der für {name} gewählte RF-Empfänger existiert nicht mehr. Der Ventilator lässt sich weiter steuern, aber Tastendrücke auf der Originalfernbedienung werden nicht übernommen.\n\nÖffne **Einstellungen → Geräte & Dienste → Philips Olas**, wähle beim Eintrag von {name} **⋮ → Neu konfigurieren**, dann **RF-Sender und -Empfänger**, und wähle den Empfänger, der diesen Ventilator jetzt erreicht, oder keinen."
+    }
   }
 }

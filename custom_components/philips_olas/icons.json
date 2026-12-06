@@ -1,0 +1,36 @@
+{
+  "entity": {
+    "button": {
+      "direction": {
+        "default": "mdi:rotate-3d-variant"
+      },
+      "sleep": {
+        "default": "mdi:sleep"
+      },
+      "timer_1h": {
+        "default": "mdi:timer-outline"
+      },
+      "timer_3h": {
+        "default": "mdi:timer-outline"
+      },
+      "timer_6h": {
+        "default": "mdi:timer-outline"
+      }
+    },
+    "event": {
+      "action": {
+        "default": "mdi:remote"
+      }
+    },
+    "select": {
+      "white_preset": {
+        "default": "mdi:lightbulb-on-outline",
+        "state": {
+          "warm": "mdi:white-balance-incandescent",
+          "neutral": "mdi:white-balance-iridescent",
+          "daylight": "mdi:white-balance-sunny"
+        }
+      }
+    }
+  }
+}

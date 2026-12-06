@@ -33,6 +33,8 @@ class OlasActionButton(OlasEntity, ButtonEntity):
     def __init__(self, runtime: OlasRuntime, title: str, key: str, function: int) -> None:
         super().__init__(runtime, title, key)
         self._attr_translation_key = key
+        # Timers are rarely used from Home Assistant; enable them when needed.
+        self._attr_entity_registry_enabled_default = not key.startswith("timer_")
         self._function = function
 
     async def async_press(self) -> None:
