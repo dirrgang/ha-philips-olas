@@ -71,6 +71,11 @@ async def async_store_sequence(hass: HomeAssistant, entry_id: str, sequence: int
     await store.async_save(data)
 
 
+async def async_remove_store(hass: HomeAssistant, entry_id: str) -> None:
+    """Delete the stored sequence and estimate of a removed fan."""
+    await _store(hass, entry_id).async_remove()
+
+
 class OlasRuntime:
     """State shared by the entities of one fan."""
 

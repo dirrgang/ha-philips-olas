@@ -12,7 +12,7 @@ Assistant's own radio-frequency transmitters and receivers.**
 
 [Requirements](#requirements) · [Gateway](#gateway) · [Installation](#installation) ·
 [Setup](#setup) · [Entities](#entities) · [Limitations](#limitations) ·
-[Debugging](#debugging)
+[Debugging](#debugging) · [Removal](#removal)
 
 The fan protocol lives in Home Assistant; the radio only sends and receives raw timings.
 Any `radio_frequency` transmitter that supports 434 MHz OOK works, for example an
@@ -206,6 +206,20 @@ correct it with **Reconfigure → Remote address and check value**. The log neve
 contains the remote address, the check value or raw timings, and frames of other remotes
 are not described. Still read the log before posting it: it contains your entity and
 fan names. Remove the `logger` entry again afterwards.
+
+## Removal
+
+1. Go to **Settings → Devices & services → Philips Olas**. For each fan, select
+   **⋮ → Delete** on its entry. This removes its device and entities, and the stored
+   sequence and fan and light state. Automations that use the entities stop working.
+2. To remove the integration itself, remove **Philips Olas** in **Settings →
+   Marketplace**, or delete the `custom_components/philips_olas` folder after a manual
+   installation, and restart Home Assistant.
+3. Remove the `logger` entry for `custom_components.philips_olas` if you added one
+   ([Debugging](#debugging)).
+
+The RF gateway and its entities are not changed; they belong to their own integration
+(e.g. ESPHome). The fan itself stores nothing and keeps working with its remote.
 
 ## Privacy
 

@@ -21,7 +21,7 @@ from .const import (
     CONF_TRANSMITTER,
     DOMAIN,
 )
-from .runtime import OlasRuntime
+from .runtime import OlasRuntime, async_remove_store
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -97,3 +97,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: OlasConfigEntry) -> boo
     if unloaded:
         await entry.runtime_data.async_stop()
     return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: OlasConfigEntry) -> None:
+    await async_remove_store(hass, entry.entry_id)
