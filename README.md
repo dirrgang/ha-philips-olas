@@ -11,8 +11,8 @@
 Assistant's own radio-frequency transmitters and receivers.**
 
 [Requirements](#requirements) · [Gateway](#gateway) · [Installation](#installation) ·
-[Setup](#setup) · [Entities](#entities) · [Limitations](#limitations) ·
-[Debugging](#debugging) · [Removal](#removal)
+[Setup](#setup) · [Entities](#entities) · [Examples](#examples) ·
+[Limitations](#limitations) · [Troubleshooting](#troubleshooting) · [Removal](#removal)
 
 The fan protocol lives in Home Assistant; the radio only sends and receives raw timings.
 Any `radio_frequency` transmitter that supports 434 MHz OOK works, for example an
@@ -29,6 +29,26 @@ ESPHome device with a CC1101 acting as an RF proxy ([gateway](#gateway)).
 - **Fan, light and more:** six speeds, light on/off, white presets, direction, sleep
   mode and timers.
 - **English and German.**
+
+## Use cases
+
+- **Control a fan without its remote:** from the dashboard, by voice through an
+  assistant, or from automations such as temperature, presence or time of day.
+- **Keep Home Assistant and the remote in step:** with a receiver, a press on the remote
+  updates the fan and light state, so dashboards and automations see the change.
+- **React to the remote:** the *Action* event fires for direction, sleep and timer
+  presses on the remote, e.g. to toggle a second fan along with the first.
+- **Several fans:** add one entry per fan; one gateway can serve all of them.
+
+## Supported devices
+
+- **Fans:** Philips Olas ceiling fans with the 433 MHz remote. Tested with two fans and
+  their remotes ([#4](https://github.com/dirrgang/ha-philips-olas/issues/4)): speeds,
+  off, light, white presets, direction and sleep mode reacted on the fan; the timers are
+  sent like the remote's own frames but their effect was not verified. Other models
+  with the same remote protocol may work; please report results.
+- **Radio:** any `radio_frequency` transmitter (and optionally receiver) for 434 MHz
+  OOK. Tested with the [gateway](#gateway) below.
 
 ## Requirements
 
@@ -167,6 +187,76 @@ the entry; entities, history and automations are kept:
 | Buttons | Toggle direction, sleep mode, timers 1/3/6 h |
 | Event *Action* | `…_requested` from Home Assistant, `…_received` from the remote |
 
+Event types of *Action*: `direction_requested`, `direction_received`, `sleep_requested`,
+`sleep_received`, `timer_1h_requested`, `timer_1h_received` and the same for `timer_3h`
+and `timer_6h`. The timer buttons are disabled by default; enable them on the device page
+if you use them.
+
+### How the state is updated
+
+The fan sends nothing back, so every state is **assumed**:
+
+- After a command from Home Assistant, the state shows what was handed to the
+  transmitter; whether the fan received it is unknown.
+- With a receiver, a press on the original remote updates the state as soon as it is
+  heard, and stateless buttons fire a `…_received` event. Presses that the receiver
+  misses, or that the fan ignores, make the state wrong until the next command.
+- Direction, sleep mode and timers have no state at all, only events.
+- The state and the sequence counter are kept across restarts.
+
+## Examples
+
+Entity IDs below assume a fan named *Living room*; use your own.
+
+Toggle the direction of a second fan when the direction button of the first fan's remote
+is pressed:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.living_room_action
+conditions:
+  - condition: state
+    entity_id: event.living_room_action
+    attribute: event_type
+    state: direction_received
+actions:
+  - action: button.press
+    target:
+      entity_id: button.bedroom_toggle_direction
+```
+
+Run the fan at speed 2 of 6 (33 %) when it gets warm:
+
+```yaml
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.living_room_temperature
+    above: 26
+actions:
+  - action: fan.set_percentage
+    target:
+      entity_id: fan.living_room
+    data:
+      percentage: 33
+```
+
+Turn the fan and its light off when everyone has left:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: zone.home
+    to: "0"
+actions:
+  - action: fan.turn_off
+    target:
+      entity_id: fan.living_room
+  - action: light.turn_off
+    target:
+      entity_id: light.living_room_light
+```
+
 ## Limitations
 
 - The fan does not report anything. All states are **assumed**: what Home Assistant
@@ -186,6 +276,18 @@ the entry; entities, history and automations are kept:
 
 The radio protocol is documented in
 [esphome-philips-olas `docs/protocol.md`](https://github.com/dirrgang/esphome-philips-olas/blob/main/docs/protocol.md).
+
+## Troubleshooting
+
+| Symptom | Likely cause | What to do |
+| --- | --- | --- |
+| All entities of a fan are unavailable | The RF transmitter is unavailable, e.g. the gateway is offline | Check the gateway in its own integration; the log says when it becomes unavailable and when it is back |
+| Repair *RF transmitter (or receiver) of … not found* | The RF entity was removed or renamed, e.g. after reflashing the gateway | **Reconfigure → RF transmitter and receiver** |
+| Home Assistant shows the change, the fan does not react | Out of radio range, interference, or wrong address or check value | Move the gateway closer; check the address with [debug logging](#debugging); learn the remote again with **Reconfigure** |
+| Presses on the remote are not shown | No receiver configured, missed reception, or a wrong check value | [Debug logging](#debugging) shows every batch and why a frame was dropped |
+| A press of the same button right after Home Assistant sent it is not shown | Within 1.5 s it is identical to Home Assistant's own frame and dropped as `own echo` | Press again after a moment ([Limitations](#limitations)) |
+| The state differs from the fan | All states are assumed; a press was missed or ignored by the fan | Send the wanted state from Home Assistant |
+| Learning finds no remote | Remote out of range, presses too fast, or the remote is already configured for another fan | Press SPEED 1, then SPEED 2 a few seconds apart close to the receiver, or enter the address |
 
 ## Debugging
 

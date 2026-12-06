@@ -6,11 +6,12 @@ import logging
 from typing import Any
 
 import pytest
-from conftest import Fan
+from conftest import Fan, StubTransmitter
+from homeassistant.components.radio_frequency import DATA_COMPONENT
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import device_registry, entity_registry
+from homeassistant.helpers import device_registry, entity_registry, issue_registry
 
 from custom_components.philips_olas import codec, runtime
 from custom_components.philips_olas.const import DOMAIN
@@ -45,12 +46,47 @@ async def test_removal_deletes_entities_device_and_stored_data(
     )
 
 
-async def test_missing_transmitter_retries_setup(hass: HomeAssistant, fan: Fan) -> None:
+def _issues(hass: HomeAssistant) -> dict[str, str]:
+    """Repair issues of this integration: issue ID to translation key."""
+    return {
+        issue_id: issue.translation_key
+        for (domain, issue_id), issue in issue_registry.async_get(hass).issues.items()
+        if domain == DOMAIN
+    }
+
+
+async def test_missing_transmitter_retries_setup_and_raises_an_issue(
+    hass: HomeAssistant, fan: Fan
+) -> None:
     [entry] = hass.config_entries.async_entries(DOMAIN)
     entity_registry.async_get(hass).async_remove(fan.tx.entity_id)
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert entry.error_reason_translation_key == "transmitter_not_found"
+    issue_id = f"transmitter_missing_{entry.entry_id}"
+    assert _issues(hass) == {issue_id: "transmitter_missing"}
+    issue = issue_registry.async_get(hass).async_get_issue(DOMAIN, issue_id)
+    assert issue.translation_placeholders == {"name": "Test fan"}
+
+    # Reconfigure to an existing transmitter: setup succeeds and the issue is gone.
+    other = StubTransmitter()
+    other._attr_name, other._attr_unique_id = "Other transmitter", "other_tx"
+    await hass.data[DATA_COMPONENT].async_add_entities([other])
+    await hass.async_block_till_done()
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id}
+    )
+    flow = await hass.config_entries.flow.async_configure(
+        flow["flow_id"], {"next_step_id": "reconfigure_rf"}
+    )
+    assert flow["step_id"] == "reconfigure_rf", flow
+    await hass.config_entries.flow.async_configure(
+        flow["flow_id"], {"transmitter": other.entity_id, "receiver": fan.rx.entity_id}
+    )
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert _issues(hass) == {}
 
 
 async def test_missing_receiver_is_reported_and_setup_continues(
@@ -65,6 +101,11 @@ async def test_missing_receiver_is_reported_and_setup_continues(
     assert _messages(caplog, logging.WARNING) == [
         "RF receiver of Test fan not found; remote presses are not followed"
     ]
+    assert _issues(hass) == {f"receiver_missing_{entry.entry_id}": "receiver_missing"}
+    # Removing the entry removes its issues.
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert _issues(hass) == {}
 
 
 async def test_failed_platform_unload_keeps_the_runtime(

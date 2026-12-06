@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections import Counter
 from collections.abc import Callable
 from typing import Any, override
 
@@ -100,6 +101,8 @@ class OlasRuntime:
         self._availability_listeners: set[Callable[[], None]] = set()
         self._unsub_receiver: Callable[[], None] | None = None
         self._unavailable_logged: set[str] = set()
+        # Sends, receiver batches and frame verdicts since setup, for diagnostics.
+        self.counts: Counter[str] = Counter()
         self._unsub_tracking: Callable[[], None] | None = None
 
     async def async_start(self) -> None:
@@ -123,6 +126,10 @@ class OlasRuntime:
             self._unsub_tracking = None
         self._unsubscribe_receiver()
         await self._store.async_save(self._data())
+
+    @property
+    def receiver_subscribed(self) -> bool:
+        return self._unsub_receiver is not None
 
     @callback
     def add_listener(self, listener: Listener) -> Callable[[], None]:
@@ -151,6 +158,7 @@ class OlasRuntime:
                 await async_send_command(self.hass, self.transmitter, OlasCommand(frame))
             except BaseException as err:
                 self.device.note_sent(None, time.monotonic())
+                self.counts["send_failed"] += 1
                 _LOGGER.debug(
                     "%s: %s did not accept %s, sequence %d: %s: %s",
                     self.name,
@@ -161,6 +169,7 @@ class OlasRuntime:
                     err,
                 )
                 raise
+            self.counts["sent"] += 1
             _LOGGER.debug(
                 "%s: %s accepted %s, sequence %d",
                 self.name,
@@ -245,6 +254,7 @@ class OlasRuntime:
     def _on_signal(self, signal: RadioFrequencyReceivedSignal) -> None:
         now = time.monotonic()
         frames = decode_timings(signal.timings)
+        self.counts["batches"] += 1
         _LOGGER.debug(
             "%s: %s heard %d timings, %d complete frames",
             self.name,
@@ -254,6 +264,7 @@ class OlasRuntime:
         )
         for frame in frames:
             verdict = self.device.receive(frame, now)
+            self.counts[f"frame {verdict}"] += 1
             self._log_verdict(frame, verdict)
             if verdict is Verdict.ACCEPTED:
                 self._save()

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from homeassistant.components.event import EventEntity
+from homeassistant.components.event import EventDeviceClass, EventEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -28,6 +28,8 @@ async def async_setup_entry(
 
 class OlasActionEvent(OlasEntity, EventEntity):
     _attr_translation_key = "action"
+    # Presses on the remote; the entity also reports what Home Assistant sent.
+    _attr_device_class = EventDeviceClass.BUTTON
     _attr_event_types = EVENT_TYPES
     _attr_assumed_state = False
 

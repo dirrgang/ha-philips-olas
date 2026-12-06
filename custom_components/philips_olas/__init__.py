@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 
 from .codec import OlasDevice
 from .const import (
@@ -58,13 +59,46 @@ async def _async_migrate_address(hass: HomeAssistant, entry: OlasConfigEntry) ->
             devices.async_update_device(device.id, new_identifiers={(DOMAIN, address)})
 
 
+def _issue_id(entry: OlasConfigEntry, role: str) -> str:
+    return f"{role}_missing_{entry.entry_id}"
+
+
+@callback
+def _async_report_missing(
+    hass: HomeAssistant, entry: OlasConfigEntry, role: str, missing: bool
+) -> None:
+    """Raise or clear the repair issue for an RF entity that no longer exists.
+
+    An entity that is only unavailable (gateway offline) still exists and raises none.
+    """
+    if not missing:
+        ir.async_delete_issue(hass, DOMAIN, _issue_id(entry, role))
+        return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        _issue_id(entry, role),
+        config_entry_id=entry.entry_id,
+        is_fixable=False,
+        severity=ir.IssueSeverity.ERROR if role == "transmitter" else ir.IssueSeverity.WARNING,
+        translation_key=f"{role}_missing",
+        translation_placeholders={"name": entry.title},
+    )
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: OlasConfigEntry) -> bool:
     await _async_migrate_address(hass, entry)
     registry = er.async_get(hass)
     try:
         transmitter = er.async_validate_entity_id(registry, entry.data[CONF_TRANSMITTER])
     except probatio.Invalid as err:
-        raise ConfigEntryNotReady(f"RF transmitter not found: {err}") from err
+        _async_report_missing(hass, entry, "transmitter", True)
+        raise ConfigEntryNotReady(
+            translation_domain=DOMAIN,
+            translation_key="transmitter_not_found",
+            translation_placeholders={"name": entry.title},
+        ) from err
+    _async_report_missing(hass, entry, "transmitter", False)
     receiver = None
     if entry.data.get(CONF_RECEIVER):
         try:
@@ -73,6 +107,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: OlasConfigEntry) -> bool
             _LOGGER.warning(
                 "RF receiver of %s not found; remote presses are not followed", entry.title
             )
+    _async_report_missing(
+        hass, entry, "receiver", bool(entry.data.get(CONF_RECEIVER)) and receiver is None
+    )
 
     runtime = OlasRuntime(
         hass,
@@ -101,3 +138,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: OlasConfigEntry) -> boo
 
 async def async_remove_entry(hass: HomeAssistant, entry: OlasConfigEntry) -> None:
     await async_remove_store(hass, entry.entry_id)
+    for role in ("transmitter", "receiver"):
+        ir.async_delete_issue(hass, DOMAIN, _issue_id(entry, role))
