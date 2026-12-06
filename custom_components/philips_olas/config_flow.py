@@ -42,6 +42,19 @@ def _registry_id(hass: HomeAssistant, entity_id: str) -> str:
     return entry.id if entry is not None else entity_id
 
 
+def _rf_schema(transmitters: list[str], receivers: list[str]) -> dict[Any, Any]:
+    schema: dict[Any, Any] = {
+        probatio.Required(CONF_TRANSMITTER): selector.EntitySelector(
+            selector.EntitySelectorConfig(include_entities=transmitters)
+        ),
+    }
+    if receivers:
+        schema[probatio.Optional(CONF_RECEIVER)] = selector.EntitySelector(
+            selector.EntitySelectorConfig(include_entities=receivers)
+        )
+    return schema
+
+
 class OlasConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
@@ -54,6 +67,56 @@ class OlasConfigFlow(ConfigFlow, domain=DOMAIN):
 
     @override
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        rf = self._rf_entities()
+        if not isinstance(rf, tuple):
+            return rf
+        if user_input is not None:
+            self._name = user_input[CONF_NAME]
+            self._transmitter, self._receiver = self._rf_choice(user_input)
+            if self._receiver is not None:
+                return await self.async_step_method()
+            return await self.async_step_manual()
+
+        schema = probatio.Schema(
+            {probatio.Required(CONF_NAME, default=self._name): str, **_rf_schema(*rf)}
+        )
+        return self.async_show_form(step_id="user", data_schema=schema)
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Pick other RF entities; address, check value and sequence are kept."""
+        entry = self._get_reconfigure_entry()
+        rf = self._rf_entities()
+        if not isinstance(rf, tuple):
+            return rf
+        if user_input is not None:
+            transmitter, receiver = self._rf_choice(user_input)
+            return self.async_update_reload_and_abort(
+                entry, data_updates={CONF_TRANSMITTER: transmitter, CONF_RECEIVER: receiver}
+            )
+
+        # Suggest the current entities only while they are still offered, e.g. not after
+        # the gateway was flashed with other entity names.
+        transmitters, receivers = rf
+        registry = er.async_get(self.hass)
+        current: dict[str, str] = {}
+        for key, offered in ((CONF_TRANSMITTER, transmitters), (CONF_RECEIVER, receivers)):
+            stored = entry.data.get(key)
+            entity_id = er.async_resolve_entity_id(registry, stored) if stored else None
+            if entity_id in offered:
+                current[key] = entity_id
+        schema = self.add_suggested_values_to_schema(
+            probatio.Schema(_rf_schema(transmitters, receivers)), current
+        )
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=schema,
+            description_placeholders={"name": entry.title},
+        )
+
+    def _rf_entities(self) -> tuple[list[str], list[str]] | ConfigFlowResult:
+        """Transmitters and receivers for 434 MHz OOK, or an abort without a transmitter."""
         try:
             transmitters = async_get_transmitters(self.hass, FREQUENCY, ModulationType.OOK)
         except HomeAssistantError:
@@ -67,27 +130,12 @@ class OlasConfigFlow(ConfigFlow, domain=DOMAIN):
             receivers = async_get_receivers(self.hass, FREQUENCY, ModulationType.OOK)
         except HomeAssistantError:
             receivers = []
+        return transmitters, receivers
 
-        if user_input is not None:
-            self._name = user_input[CONF_NAME]
-            self._transmitter = _registry_id(self.hass, user_input[CONF_TRANSMITTER])
-            receiver = user_input.get(CONF_RECEIVER)
-            self._receiver = _registry_id(self.hass, receiver) if receiver else None
-            if self._receiver is not None:
-                return await self.async_step_method()
-            return await self.async_step_manual()
-
-        schema: dict[Any, Any] = {
-            probatio.Required(CONF_NAME, default=self._name): str,
-            probatio.Required(CONF_TRANSMITTER): selector.EntitySelector(
-                selector.EntitySelectorConfig(include_entities=transmitters)
-            ),
-        }
-        if receivers:
-            schema[probatio.Optional(CONF_RECEIVER)] = selector.EntitySelector(
-                selector.EntitySelectorConfig(include_entities=receivers)
-            )
-        return self.async_show_form(step_id="user", data_schema=probatio.Schema(schema))
+    def _rf_choice(self, user_input: dict[str, Any]) -> tuple[str, str | None]:
+        transmitter = _registry_id(self.hass, user_input[CONF_TRANSMITTER])
+        receiver = user_input.get(CONF_RECEIVER)
+        return transmitter, _registry_id(self.hass, receiver) if receiver else None
 
     async def async_step_method(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return self.async_show_menu(step_id="method", menu_options=["learn", "manual"])

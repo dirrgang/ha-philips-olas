@@ -46,6 +46,17 @@
         "data_description": {
           "check_xor": "Leer lassen, um das XOR der Adressbytes zu verwenden. Diese Regel passte bei allen bisher geprüften Fernbedienungen, ist aber nicht bewiesen."
         }
+      },
+      "reconfigure": {
+        "title": "RF-Entitäten von {name}",
+        "description": "Wähle die RF-Entitäten, die diesen Ventilator jetzt erreichen, z. B. nachdem das Gateway ersetzt oder mit anderen Entitätsnamen geflasht wurde. Adresse, Prüfwert und Sequenz bleiben erhalten.",
+        "data": {
+          "transmitter": "RF-Sender",
+          "receiver": "RF-Empfänger"
+        },
+        "data_description": {
+          "receiver": "Optional. Mit Empfänger folgt Home Assistant der Originalfernbedienung."
+        }
       }
     },
     "progress": {
@@ -58,7 +69,8 @@
     "abort": {
       "already_configured": "Diese Fernbedienung ist bereits eingerichtet.",
       "no_transmitters": "Kein RF-Sender gefunden. Richte zuerst ein Gerät mit RF-Sender ein, z. B. einen ESPHome-RF-Proxy.",
-      "no_compatible_transmitters": "Kein RF-Sender unterstützt {frequency} mit OOK-Modulation."
+      "no_compatible_transmitters": "Kein RF-Sender unterstützt {frequency} mit OOK-Modulation.",
+      "reconfigure_successful": "Die RF-Entitäten wurden aktualisiert."
     }
   },
   "entity": {

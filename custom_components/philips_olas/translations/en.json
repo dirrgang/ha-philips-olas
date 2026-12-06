@@ -46,6 +46,17 @@
         "data_description": {
           "check_xor": "Leave empty to use the XOR of the address bytes. That rule matched every remote checked so far but is not proven."
         }
+      },
+      "reconfigure": {
+        "title": "RF entities of {name}",
+        "description": "Choose the RF entities that reach this fan now, e.g. after the gateway was replaced or flashed with other entity names. The address, check value and sequence are kept.",
+        "data": {
+          "transmitter": "RF transmitter",
+          "receiver": "RF receiver"
+        },
+        "data_description": {
+          "receiver": "Optional. With a receiver, Home Assistant follows presses on the original remote."
+        }
       }
     },
     "progress": {
@@ -58,7 +69,8 @@
     "abort": {
       "already_configured": "This remote is already configured.",
       "no_transmitters": "No RF transmitter found. Set up a device with an RF transmitter first, e.g. an ESPHome RF proxy.",
-      "no_compatible_transmitters": "No RF transmitter supports {frequency} with OOK modulation."
+      "no_compatible_transmitters": "No RF transmitter supports {frequency} with OOK modulation.",
+      "reconfigure_successful": "The RF entities were updated."
     }
   },
   "entity": {
