@@ -10,16 +10,12 @@
 **Control Philips Olas ceiling fans (433 MHz remote) from Home Assistant, through Home
 Assistant's own radio-frequency transmitters and receivers.**
 
-[Requirements](#requirements) · [Installation](#installation) · [Setup](#setup) ·
-[Entities](#entities) · [Limitations](#limitations)
+[Requirements](#requirements) · [Gateway](#gateway) · [Installation](#installation) ·
+[Setup](#setup) · [Entities](#entities) · [Limitations](#limitations)
 
 The fan protocol lives in Home Assistant; the radio only sends and receives raw timings.
 Any `radio_frequency` transmitter that supports 434 MHz OOK works, for example an
-ESPHome device with a CC1101 acting as an RF proxy.
-
-> [!WARNING]
-> **Status: early.** Host tests pass against Home Assistant 2026.12. Sending through a
-> real RF proxy has not been tested on a fan yet.
+ESPHome device with a CC1101 acting as an RF proxy ([gateway](#gateway)).
 
 ## Highlights
 
@@ -36,9 +32,76 @@ ESPHome device with a CC1101 acting as an RF proxy.
 ## Requirements
 
 - Home Assistant **2026.12** or newer.
-- A `radio_frequency` transmitter entity that supports 434 MHz OOK.
+- A `radio_frequency` transmitter entity that supports 434 MHz OOK, for example the
+  [gateway](#gateway) below.
 - Optional but recommended: a receiver entity on the same frequency. It is needed to
   learn a remote and to follow presses on the original remote.
+
+## Gateway
+
+The tested gateway is an ESP32 with a CC1101 module running plain ESPHome (2026.10.1 or
+newer) as an RF proxy; no custom firmware component is needed. Start from the
+configuration the ESPHome Device Builder created for your board (Wi-Fi, API, OTA) and
+add:
+
+```yaml
+spi:
+  clk_pin: GPIO7
+  mosi_pin: GPIO11
+  miso_pin: GPIO9
+
+cc1101:
+  cs_pin: GPIO12
+  frequency: 434MHz
+  modulation_type: ASK/OOK
+
+remote_transmitter:
+  id: rf_tx
+  pin: GPIO5 # CC1101 GDO0
+  carrier_duty_percent: 100%
+  non_blocking: true
+  # The CC1101 is half-duplex: transmit mode for the burst, then back to receive.
+  on_transmit:
+    then:
+      - cc1101.begin_tx
+  on_complete:
+    then:
+      - cc1101.begin_rx
+
+remote_receiver:
+  id: rf_rx
+  pin: GPIO3 # CC1101 GDO2
+  # A 10 ms gap ends a batch, so all copies of one press arrive together.
+  filter: 50us
+  idle: 10ms
+
+radio_frequency:
+  - platform: ir_rf_proxy
+    name: "RF Transmitter"
+    frequency: 434MHz
+    remote_transmitter_id: rf_tx
+  - platform: ir_rf_proxy
+    name: "RF Receiver"
+    frequency: 434MHz
+    remote_receiver_id: rf_rx
+```
+
+- **Keep** the `on_transmit`/`on_complete` switching and the receiver's `filter`/`idle`
+  values: without the switching the radio stops receiving or sending, and other batch
+  settings can split or merge presses.
+- **Pins** are those of the tested ESP32-S2 Mini; wiring and the 3.3 V supply of the
+  CC1101 are described in the
+  [esphome-philips-olas hardware guide](https://github.com/dirrgang/esphome-philips-olas/blob/main/docs/hardware.md).
+  Other ESP32 variants should work but are untested.
+- The same radio settings are also available as the `olas-cc1101.yaml` and
+  `olas-rf-proxy.yaml` packages of
+  [esphome-philips-olas](https://github.com/dirrgang/esphome-philips-olas) (transmitter
+  id `olas_tx` there).
+
+**Protocol on the ESP instead?** esphome-philips-olas also provides an `olas:` ESPHome
+component that runs the fan protocol on the gateway itself, independent of Home
+Assistant. One gateway can serve fans of both kinds, but never control the same fan
+from both (see [Limitations](#limitations)).
 
 ## Installation
 
