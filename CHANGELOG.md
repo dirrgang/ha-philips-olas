@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/dirrgang/ha-philips-olas/compare/v0.2.0...v0.3.0) (2026-12-06)
+
+
+### Features
+
+* allow changing the RF transmitter and receiver of a configured fan ([#10](https://github.com/dirrgang/ha-philips-olas/issues/10)) ([df867ab](https://github.com/dirrgang/ha-philips-olas/commit/df867ab1f1cc810d9850d54a89f4eadcac96bae0))
+
+
+### Documentation
+
+* document the ESPHome RF gateway and the relation to esphome-philips-olas ([#8](https://github.com/dirrgang/ha-philips-olas/issues/8)) ([60ee239](https://github.com/dirrgang/ha-philips-olas/commit/60ee2390528e985717fccf87097055f5f5430cd5))
+
 ## [0.2.0](https://github.com/dirrgang/ha-philips-olas/compare/v0.1.0...v0.2.0) (2026-12-06)
 
 
