@@ -13,6 +13,9 @@ COPIES = 4  # identical frames per press, as the original remote and the ESPHome
 FRAME_TIMINGS = 84  # sync mark and space, then 41 bits as mark/space pairs
 BITS = 41
 DUPLICATE_WINDOW_S = 0.4
+# A receiver that hears its own transmitter reports our frame back. Echoes were seen up to
+# 330 ms after the send call; the window leaves room for Wi-Fi and API latency.
+OWN_ECHO_WINDOW_S = 1.5
 
 # Index is the fan speed; 0 is off.
 SPEED_FUNCTIONS = (0x10, 0x40, 0xAC, 0x9C, 0x20, 0x80, 0x8C)
@@ -137,10 +140,23 @@ class OlasDevice:
         self.estimate = Estimate()
         self._last_raw: int | None = None
         self._last_seen = 0.0
+        self._sent_raw: int | None = None
+        self._sent_at = 0.0
 
     def frame_for(self, function: int) -> Frame:
         """The frame to send next; call commit() once it was handed to the transmitter."""
         return encode_frame(self.address, function, self.sequence, self.check_xor)
+
+    def note_sent(self, frame: Frame | None, now: float) -> None:
+        """Remember a frame handed to the transmitter so its echo is not taken for a press.
+
+        Call when sending starts and again when it has ended; None forgets the frame (the
+        send failed). Only this bit-identical frame is dropped within OWN_ECHO_WINDOW_S: a
+        remote press of the same function uses the same sequence and is dropped too, any
+        other function is followed.
+        """
+        self._sent_raw = None if frame is None else frame.raw
+        self._sent_at = now
 
     def commit(self, function: int) -> None:
         self.sequence = next_sequence(self.sequence)
@@ -148,10 +164,13 @@ class OlasDevice:
 
     def accept(self, frame: Frame, now: float) -> bool:
         """True for a new press of this fan. Copies of one press within 400 ms are dropped;
-        another sequence value is a new press."""
+        another sequence value is a new press. The echo of our own frame is dropped too
+        (note_sent)."""
         if frame.fan_id != self.address or frame.check != frame.command ^ self.check_xor:
             return False
         if frame.raw == self._last_raw and now - self._last_seen < DUPLICATE_WINDOW_S:
+            return False
+        if frame.raw == self._sent_raw and now - self._sent_at < OWN_ECHO_WINDOW_S:
             return False
         self._last_raw = frame.raw
         self._last_seen = now

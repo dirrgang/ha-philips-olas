@@ -91,6 +91,9 @@ Add the integration once per fan.
   receiver, presses on the original remote are not followed.
 - The fan has been observed to ignore the second of two rapid presses on the original
   remote; Home Assistant may still show the second one.
+- If the receiver also hears the transmitter, Home Assistant ignores its own frame for
+  1.5 seconds after sending. A press of the **same** button on the original remote within
+  that time is identical to it and is not followed; other buttons are.
 - The check XOR rule is not proven for every remote; enter it manually if learning
   reports something unexpected.
 - **Do not control the same fan from this integration and from an

@@ -107,7 +107,14 @@ class OlasRuntime:
         """Hand one press to the transmitter. Success means submitted, not delivered."""
         async with self._send_lock:
             frame = self.device.frame_for(function)
-            await async_send_command(self.hass, self.transmitter, OlasCommand(frame))
+            # The echo can arrive while the transmitter is still sending or right after.
+            self.device.note_sent(frame, time.monotonic())
+            try:
+                await async_send_command(self.hass, self.transmitter, OlasCommand(frame))
+            except BaseException:
+                self.device.note_sent(None, time.monotonic())
+                raise
+            self.device.note_sent(frame, time.monotonic())
             self.device.commit(function)
         self._save()
         self._notify(function, received=False)
