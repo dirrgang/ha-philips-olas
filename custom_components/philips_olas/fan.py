@@ -19,6 +19,9 @@ from .entity import OlasEntity
 
 SPEED_RANGE = (1, SPEED_COUNT)
 
+# Sends are serialised by the runtime anyway; one at a time per platform.
+PARALLEL_UPDATES = 1
+
 
 async def async_setup_entry(
     hass: HomeAssistant,

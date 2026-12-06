@@ -11,6 +11,9 @@ from .codec import ACTIONS
 from .entity import OlasEntity
 from .runtime import OlasRuntime
 
+# Sends are serialised by the runtime anyway; one at a time per platform.
+PARALLEL_UPDATES = 1
+
 
 async def async_setup_entry(
     hass: HomeAssistant,

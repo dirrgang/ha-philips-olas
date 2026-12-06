@@ -140,6 +140,14 @@ your Home Assistant configuration, and restart Home Assistant.
    Or choose **Enter the address** and enter the remote address (and the check value,
    if it does not follow the address-byte rule).
 
+| Field | Meaning |
+| --- | --- |
+| Name | Name of the fan's device; entity names are derived from it. |
+| RF transmitter | `radio_frequency` transmitter for 434 MHz OOK. Required. |
+| RF receiver | Optional receiver on the same frequency. Needed to learn the remote and to follow presses on it; without it, the remote's presses are not seen. |
+| Address | The remote's address, 6 hexadecimal digits (a `0x` prefix is accepted). Filled in when learning. |
+| Check value | 2 hexadecimal digits. Filled in when learning; leave empty to use the XOR of the address bytes, which matched every remote checked so far but is not proven. |
+
 Add the integration once per fan. To change a fan later, select **⋮ → Reconfigure** on
 the entry; entities, history and automations are kept:
 
@@ -180,6 +188,10 @@ The radio protocol is documented in
 [esphome-philips-olas `docs/protocol.md`](https://github.com/dirrgang/esphome-philips-olas/blob/main/docs/protocol.md).
 
 ## Debugging
+
+Without debug logging, the integration only logs at info level when an RF transmitter
+or receiver becomes unavailable and when it is back, and warns when a configured
+receiver no longer exists.
 
 To see why a command or a press on the remote had no effect, enable debug logging in
 `configuration.yaml` and restart Home Assistant:

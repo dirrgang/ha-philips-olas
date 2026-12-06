@@ -12,6 +12,9 @@ from . import OlasConfigEntry
 from .codec import LIGHT_OFF, LIGHT_ON
 from .entity import OlasEntity
 
+# Sends are serialised by the runtime anyway; one at a time per platform.
+PARALLEL_UPDATES = 1
+
 
 async def async_setup_entry(
     hass: HomeAssistant,

@@ -99,6 +99,7 @@ class OlasRuntime:
         self._listeners: set[Listener] = set()
         self._availability_listeners: set[Callable[[], None]] = set()
         self._unsub_receiver: Callable[[], None] | None = None
+        self._unavailable_logged: set[str] = set()
         self._unsub_tracking: Callable[[], None] | None = None
 
     async def async_start(self) -> None:
@@ -200,16 +201,30 @@ class OlasRuntime:
         state = self.hass.states.get(entity_id)
         return state is not None and state.state != STATE_UNAVAILABLE
 
+    def _log_availability(self, entity_id: str, available: bool, effect: str) -> None:
+        """Log once when an RF entity becomes unavailable and once when it is back."""
+        if not available and entity_id not in self._unavailable_logged:
+            self._unavailable_logged.add(entity_id)
+            _LOGGER.info("%s: %s is unavailable; %s", self.name, entity_id, effect)
+        elif available and entity_id in self._unavailable_logged:
+            self._unavailable_logged.discard(entity_id)
+            _LOGGER.info("%s: %s is available again", self.name, entity_id)
+
     @callback
     def _update_rf(self) -> None:
         available = self._is_available(self.transmitter)
+        self._log_availability(self.transmitter, available, "the fan cannot be controlled")
         if available != self.available:
             self.available = available
             for listener in tuple(self._availability_listeners):
                 listener()
         if self.receiver is None:
             return
-        if not self._is_available(self.receiver):
+        receiver_available = self._is_available(self.receiver)
+        self._log_availability(
+            self.receiver, receiver_available, "presses on the remote are not followed"
+        )
+        if not receiver_available:
             # Gone or reloaded: the next available state subscribes to the new entity.
             self._unsubscribe_receiver()
         elif self._unsub_receiver is None:
