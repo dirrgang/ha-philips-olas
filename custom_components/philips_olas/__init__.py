@@ -46,6 +46,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: OlasConfigEntry) -> bool
     runtime = OlasRuntime(
         hass,
         entry.entry_id,
+        entry.title,
         OlasDevice(
             entry.data[CONF_ADDRESS],
             entry.data[CONF_CHECK_XOR],

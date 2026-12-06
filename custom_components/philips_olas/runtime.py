@@ -21,9 +21,20 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.storage import Store
 
-from .codec import COPIES, FREQUENCY, Frame, OlasDevice, decode_timings, encode_timings
+from .codec import (
+    COPIES,
+    FREQUENCY,
+    Frame,
+    OlasDevice,
+    Verdict,
+    decode_timings,
+    encode_timings,
+    function_name,
+)
 from .const import DOMAIN
 
+# Debug logs end up in public issues: never log the address, the check value, frames or
+# raw timings (they encode the address). Frames of other remotes are not described at all.
 _LOGGER = logging.getLogger(__name__)
 
 STORAGE_VERSION = 1
@@ -55,11 +66,13 @@ class OlasRuntime:
         self,
         hass: HomeAssistant,
         entry_id: str,
+        name: str,
         device: OlasDevice,
         transmitter: str,
         receiver: str | None,
     ) -> None:
         self.hass = hass
+        self.name = name  # the entry title, chosen by the user; identifies the fan in logs
         self.device = device
         self.transmitter = transmitter
         self.receiver = receiver
@@ -107,13 +120,36 @@ class OlasRuntime:
         """Hand one press to the transmitter. Success means submitted, not delivered."""
         async with self._send_lock:
             frame = self.device.frame_for(function)
+            _LOGGER.debug(
+                "%s: sending %s, sequence %d, through %s",
+                self.name,
+                function_name(function),
+                frame.sequence,
+                self.transmitter,
+            )
             # The echo can arrive while the transmitter is still sending or right after.
             self.device.note_sent(frame, time.monotonic())
             try:
                 await async_send_command(self.hass, self.transmitter, OlasCommand(frame))
-            except BaseException:
+            except BaseException as err:
                 self.device.note_sent(None, time.monotonic())
+                _LOGGER.debug(
+                    "%s: %s did not accept %s, sequence %d: %s: %s",
+                    self.name,
+                    self.transmitter,
+                    function_name(function),
+                    frame.sequence,
+                    type(err).__name__,
+                    err,
+                )
                 raise
+            _LOGGER.debug(
+                "%s: %s accepted %s, sequence %d",
+                self.name,
+                self.transmitter,
+                function_name(function),
+                frame.sequence,
+            )
             self.device.note_sent(frame, time.monotonic())
             self.device.commit(function)
         self._save()
@@ -176,7 +212,36 @@ class OlasRuntime:
     @callback
     def _on_signal(self, signal: RadioFrequencyReceivedSignal) -> None:
         now = time.monotonic()
-        for frame in decode_timings(signal.timings):
-            if self.device.accept(frame, now):
+        frames = decode_timings(signal.timings)
+        _LOGGER.debug(
+            "%s: %s heard %d timings, %d complete frames",
+            self.name,
+            self.receiver,
+            len(signal.timings),
+            len(frames),
+        )
+        for frame in frames:
+            verdict = self.device.receive(frame, now)
+            self._log_verdict(frame, verdict)
+            if verdict is Verdict.ACCEPTED:
                 self._save()
                 self._notify(frame.function, received=True)
+
+    def _log_verdict(self, frame: Frame, verdict: Verdict) -> None:
+        if verdict is Verdict.OTHER_REMOTE:
+            _LOGGER.debug("%s: frame dropped: %s", self.name, verdict)
+        elif verdict is Verdict.ACCEPTED:
+            _LOGGER.debug(
+                "%s: press accepted: %s, sequence %d",
+                self.name,
+                function_name(frame.function),
+                frame.sequence,
+            )
+        else:
+            _LOGGER.debug(
+                "%s: frame dropped: %s of %s, sequence %d",
+                self.name,
+                verdict,
+                function_name(frame.function),
+                frame.sequence,
+            )
