@@ -70,9 +70,10 @@ async def _remote_press(hass: HomeAssistant, fan: Fan) -> None:
     await hass.async_block_till_done()
 
 
-async def _other_remotes(hass: HomeAssistant, fan: Fan) -> None:
+async def _foreign_frames(hass: HomeAssistant, fan: Fan) -> None:
+    """A frame of another remote, then one of this address with another check value."""
     other = codec.encode_frame(OTHER_ID, codec.LIGHT_ON, 2, CHECK_XOR)
-    wrong_check = codec.Frame(FAN_ID, other.command, other.check ^ 0x01)
+    wrong_check = codec.encode_frame(FAN_ID, codec.LIGHT_OFF, 1, CHECK_XOR ^ 0x01)
     fan.rx.replay(codec.encode_timings(other) + codec.encode_timings(wrong_check))
     await hass.async_block_till_done()
 
@@ -124,14 +125,18 @@ async def test_own_echo_is_logged(
     assert f"Test fan: {fan.rx.entity_id} heard 336 timings, 4 complete frames" in lines
 
 
-async def test_other_remotes_are_logged_without_details(
+async def test_other_remotes_and_wrong_check_values_are_logged(
     hass: HomeAssistant, debug: pytest.LogCaptureFixture, fan: Fan
 ) -> None:
-    await _other_remotes(hass, fan)
+    await _foreign_frames(hass, fan)
     assert _lines(debug)[-3:] == [
         f"Test fan: {fan.rx.entity_id} heard 168 timings, 2 complete frames",
-        *["Test fan: frame dropped: other remote"] * 2,
+        # Nothing about the other remote's frame.
+        "Test fan: frame dropped: other remote",
+        # Function and sequence, but neither the received nor the configured check value.
+        "Test fan: frame dropped: wrong check value of light_off, sequence 1",
     ]
+    assert fan.runtime.device.estimate.light_on is False
 
 
 async def test_batch_without_frame_is_logged(
@@ -146,7 +151,7 @@ async def _all_scenarios(hass: HomeAssistant, fan: Fan) -> None:
     await _send_with_echo(hass, fan)
     await _failed_send(hass, fan)
     await _remote_press(hass, fan)
-    await _other_remotes(hass, fan)
+    await _foreign_frames(hass, fan)
     await _noise(hass, fan)
 
 
@@ -164,6 +169,7 @@ async def test_logs_contain_no_address_check_value_or_timings(
         "duplicate",
         "own echo",
         "other remote",
+        "wrong check value",
         "0 complete frames",
     ):
         assert any(kind in line for line in lines), kind
@@ -171,7 +177,7 @@ async def test_logs_contain_no_address_check_value_or_timings(
     forbidden = [
         # Address and check value in hex and decimal, of this fan and of the other remote.
         *(rf"(0x)?{value:06x}|\b{value}\b" for value in (FAN_ID, OTHER_ID)),
-        rf"\b(0x)?{CHECK_XOR:02x}\b|\b{CHECK_XOR}\b",
+        *(rf"\b(0x)?{xor:02x}\b|\b{xor}\b" for xor in (CHECK_XOR, CHECK_XOR ^ 0x01)),
         # Timings of the sync and of either bit value.
         *(rf"(?<![\d-]){abs(timing)}\b" for timing in set(timings)),
     ]

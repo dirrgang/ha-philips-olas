@@ -141,7 +141,7 @@ def test_receive_says_why_a_frame_was_dropped():
     bad = codec.Frame(FAN_ID, 0x40, 0x00)
     press = codec.encode_frame(FAN_ID, codec.SLEEP, 1, CHECK_XOR)
     assert device.receive(other, 10.1) is codec.Verdict.OTHER_REMOTE
-    assert device.receive(bad, 10.1) is codec.Verdict.OTHER_REMOTE
+    assert device.receive(bad, 10.1) is codec.Verdict.WRONG_CHECK
     assert device.receive(sent, 10.1) is codec.Verdict.OWN_ECHO
     assert device.receive(press, 10.2) is codec.Verdict.ACCEPTED
     assert device.receive(press, 10.3) is codec.Verdict.DUPLICATE

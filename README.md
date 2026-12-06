@@ -190,11 +190,15 @@ The log (**Settings → System → Logs**) then shows, per fan:
 - every send: the function and sequence, and whether the transmitter accepted it or
   raised an error;
 - every batch from the receiver: the number of timings and of complete frames;
-- every frame: `press accepted`, or dropped as `other remote` (another address or check
-  value), `duplicate` (another copy of a press already followed) or `own echo` (the
-  frame Home Assistant has just sent).
+- every frame: `press accepted`, or dropped as `other remote` (another address),
+  `wrong check value` (this address, but the check value does not match), `duplicate`
+  (another copy of a press already followed) or `own echo` (the frame Home Assistant
+  has just sent).
 
-A batch with timings but no complete frame points to reception problems. The log never
+A batch with timings but no complete frame points to reception problems. If every press
+on the remote is dropped as `wrong check value`, the configured check value is wrong.
+**Reconfigure** keeps it: delete the entry and add the fan again, learning from the
+remote or entering the check value. The log never
 contains the remote address, the check value or raw timings, and frames of other remotes
 are not described. Still read the log before posting it: it contains your entity and
 fan names. Remove the `logger` entry again afterwards.

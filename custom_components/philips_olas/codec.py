@@ -57,7 +57,10 @@ class Verdict(StrEnum):
     """What OlasDevice.receive() decided about one frame."""
 
     ACCEPTED = "accepted"
-    OTHER_REMOTE = "other remote"  # another address or check value
+    OTHER_REMOTE = "other remote"  # another address
+    # This address, but the check value does not match the configured check XOR: a wrong
+    # check XOR in the configuration, or a frame corrupted in transit.
+    WRONG_CHECK = "wrong check value"
     DUPLICATE = "duplicate"  # another copy of a press already followed
     OWN_ECHO = "own echo"  # the frame Home Assistant has just sent
 
@@ -196,8 +199,10 @@ class OlasDevice:
         Copies of one press within 400 ms are dropped; another sequence value is a new
         press. The echo of our own frame is dropped too (note_sent).
         """
-        if frame.fan_id != self.address or frame.check != frame.command ^ self.check_xor:
+        if frame.fan_id != self.address:
             return Verdict.OTHER_REMOTE
+        if frame.check != frame.command ^ self.check_xor:
+            return Verdict.WRONG_CHECK
         if frame.raw == self._last_raw and now - self._last_seen < DUPLICATE_WINDOW_S:
             return Verdict.DUPLICATE
         if frame.raw == self._sent_raw and now - self._sent_at < OWN_ECHO_WINDOW_S:
