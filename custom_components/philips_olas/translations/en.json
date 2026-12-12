@@ -139,6 +139,21 @@
   "exceptions": {
     "transmitter_not_found": {
       "message": "The RF transmitter of {name} no longer exists. Select Reconfigure on the Philips Olas entry and choose the transmitter that reaches this fan now."
+    },
+    "unsupported_entity": {
+      "message": "{entity_id} is not a fan or light of the Philips Olas integration."
+    },
+    "not_loaded": {
+      "message": "The Philips Olas entry of {entity_id} is not loaded."
+    },
+    "nothing_to_set": {
+      "message": "Set at least \"On\" (and for a fan, alternatively \"Percentage\")."
+    },
+    "conflicting_values": {
+      "message": "\"On\" and \"Percentage\" contradict each other: a percentage of 0 means off, any other percentage means on."
+    },
+    "percentage_for_light": {
+      "message": "\"Percentage\" applies to the fan only; the light has no brightness."
     }
   },
   "issues": {
@@ -149,6 +164,22 @@
     "receiver_missing": {
       "title": "RF receiver of {name} not found",
       "description": "The RF receiver selected for {name} no longer exists. The fan can still be controlled, but presses on the original remote are not followed.\n\nGo to **Settings → Devices & services → Philips Olas**, select **⋮ → Reconfigure** on the entry of {name}, choose **RF transmitter and receiver** and select the receiver that reaches this fan now, or none."
+    }
+  },
+  "services": {
+    "set_assumed_state": {
+      "name": "Set assumed state",
+      "description": "Corrects Home Assistant's assumption of the fan or light state to what you observe, without sending anything to the fan. The sequence counter is not changed.",
+      "fields": {
+        "is_on": {
+          "name": "On",
+          "description": "Whether the fan or light is actually on."
+        },
+        "percentage": {
+          "name": "Percentage",
+          "description": "Fan only: the actual speed as a percentage of the maximum, as in fan.set_percentage. 0 means off."
+        }
+      }
     }
   }
 }

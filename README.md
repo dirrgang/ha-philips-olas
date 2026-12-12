@@ -200,9 +200,39 @@ The fan sends nothing back, so every state is **assumed**:
   transmitter; whether the fan received it is unknown.
 - With a receiver, a press on the original remote updates the state as soon as it is
   heard, and stateless buttons fire a `…_received` event. Presses that the receiver
-  misses, or that the fan ignores, make the state wrong until the next command.
+  misses, or that the fan ignores, make the state wrong until the next command or a
+  correction.
 - Direction, sleep mode and timers have no state at all, only events.
 - The state and the sequence counter are kept across restarts.
+- If the shown state is wrong, correct it with the action
+  [`philips_olas.set_assumed_state`](#action-set-assumed-state) instead of sending a
+  command.
+
+### Action: set assumed state
+
+`philips_olas.set_assumed_state` sets what Home Assistant **assumes** about the fan or
+its light to what you observe. It sends nothing to the fan and does not change the
+sequence counter; it only changes Home Assistant's assumption, which is kept across
+restarts like any other state.
+
+| Field | Fan | Light |
+| --- | --- | --- |
+| `is_on` | On or off; turning on keeps the last speed | On or off (required) |
+| `percentage` | Speed as in `fan.set_percentage`; `0` means off | Not allowed |
+
+At least one field is required; `is_on: false` with a nonzero percentage, or
+`is_on: true` with `0`, is rejected. Targets must be fans or lights of this
+integration; if one target is invalid, none is changed. Direction, sleep mode, timers
+and the white preset cannot be corrected: the first three have no state, and the
+white preset is never reported.
+
+```yaml
+action: philips_olas.set_assumed_state
+target:
+  entity_id: fan.living_room
+data:
+  percentage: 50
+```
 
 ## Examples
 
@@ -286,7 +316,7 @@ The radio protocol is documented in
 | Home Assistant shows the change, the fan does not react | Out of radio range, interference, or wrong address or check value | Move the gateway closer; check the address with [debug logging](#debugging); learn the remote again with **Reconfigure** |
 | Presses on the remote are not shown | No receiver configured, missed reception, or a wrong check value | [Debug logging](#debugging) shows every batch and why a frame was dropped |
 | A press of the same button right after Home Assistant sent it is not shown | Within 1.5 s it is identical to Home Assistant's own frame and dropped as `own echo` | Press again after a moment ([Limitations](#limitations)) |
-| The state differs from the fan | All states are assumed; a press was missed or ignored by the fan | Send the wanted state from Home Assistant |
+| The state differs from the fan | All states are assumed; a press was missed or ignored by the fan | Correct it with [`philips_olas.set_assumed_state`](#action-set-assumed-state) (sends nothing), or send the wanted state from Home Assistant |
 | Learning finds no remote | Remote out of range, presses too fast, or the remote is already configured for another fan | Press SPEED 1, then SPEED 2 a few seconds apart close to the receiver, or enter the address |
 
 ## Debugging

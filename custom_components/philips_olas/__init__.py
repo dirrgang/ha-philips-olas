@@ -9,9 +9,11 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.typing import ConfigType
 
 from .codec import OlasDevice
 from .const import (
@@ -23,6 +25,7 @@ from .const import (
     DOMAIN,
 )
 from .runtime import OlasRuntime, async_remove_store
+from .services import async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -34,7 +37,15 @@ PLATFORMS = [
     Platform.SELECT,
 ]
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
 type OlasConfigEntry = ConfigEntry[OlasRuntime]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the actions once, independent of config entries (action-setup)."""
+    async_setup_services(hass)
+    return True
 
 
 async def _async_migrate_address(hass: HomeAssistant, entry: OlasConfigEntry) -> None:

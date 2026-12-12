@@ -1,0 +1,17 @@
+set_assumed_state:
+  target:
+    entity:
+      integration: philips_olas
+      domain:
+        - fan
+        - light
+  fields:
+    is_on:
+      selector:
+        boolean:
+    percentage:
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"

@@ -2,22 +2,16 @@
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
 from homeassistant.components.fan import FanEntity, FanEntityFeature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.util.percentage import (
-    percentage_to_ranged_value,
-    ranged_value_to_percentage,
-)
+from homeassistant.util.percentage import ranged_value_to_percentage
 
 from . import OlasConfigEntry
 from .codec import SPEED_COUNT, SPEED_FUNCTIONS
-from .entity import OlasEntity
-
-SPEED_RANGE = (1, SPEED_COUNT)
+from .entity import SPEED_RANGE, OlasEntity, percentage_to_speed
 
 # Sends are serialised by the runtime anyway; one at a time per platform.
 PARALLEL_UPDATES = 1
@@ -53,8 +47,7 @@ class OlasFan(OlasEntity, FanEntity):
         if percentage == 0:
             await self.async_turn_off()
             return
-        speed = math.ceil(percentage_to_ranged_value(SPEED_RANGE, percentage))
-        await self._send(SPEED_FUNCTIONS[speed])
+        await self._send(SPEED_FUNCTIONS[percentage_to_speed(percentage)])
 
     async def async_turn_on(
         self,

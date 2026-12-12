@@ -139,6 +139,21 @@
   "exceptions": {
     "transmitter_not_found": {
       "message": "Der RF-Sender von {name} existiert nicht mehr. Wähle beim Philips-Olas-Eintrag Neu konfigurieren und den Sender, der diesen Ventilator jetzt erreicht."
+    },
+    "unsupported_entity": {
+      "message": "{entity_id} ist kein Ventilator und kein Licht der Integration Philips Olas."
+    },
+    "not_loaded": {
+      "message": "Der Philips-Olas-Eintrag von {entity_id} ist nicht geladen."
+    },
+    "nothing_to_set": {
+      "message": "Mindestens „Ein“ angeben (beim Ventilator alternativ „Prozent“)."
+    },
+    "conflicting_values": {
+      "message": "„Ein“ und „Prozent“ widersprechen sich: 0 % bedeutet aus, jeder andere Wert ein."
+    },
+    "percentage_for_light": {
+      "message": "„Prozent“ gilt nur für den Ventilator; das Licht hat keine Helligkeit."
     }
   },
   "issues": {
@@ -149,6 +164,22 @@
     "receiver_missing": {
       "title": "RF-Empfänger von {name} nicht gefunden",
       "description": "Der für {name} gewählte RF-Empfänger existiert nicht mehr. Der Ventilator lässt sich weiter steuern, aber Tastendrücke auf der Originalfernbedienung werden nicht übernommen.\n\nÖffne **Einstellungen → Geräte & Dienste → Philips Olas**, wähle beim Eintrag von {name} **⋮ → Neu konfigurieren**, dann **RF-Sender und -Empfänger**, und wähle den Empfänger, der diesen Ventilator jetzt erreicht, oder keinen."
+    }
+  },
+  "services": {
+    "set_assumed_state": {
+      "name": "Angenommenen Zustand setzen",
+      "description": "Korrigiert die Annahme von Home Assistant über den Zustand von Ventilator oder Licht auf den beobachteten Zustand, ohne etwas an den Ventilator zu senden. Der Sequenzzähler bleibt unverändert.",
+      "fields": {
+        "is_on": {
+          "name": "Ein",
+          "description": "Ob Ventilator oder Licht tatsächlich eingeschaltet ist."
+        },
+        "percentage": {
+          "name": "Prozent",
+          "description": "Nur Ventilator: die tatsächliche Geschwindigkeit in Prozent des Maximums, wie bei fan.set_percentage. 0 bedeutet aus."
+        }
+      }
     }
   }
 }

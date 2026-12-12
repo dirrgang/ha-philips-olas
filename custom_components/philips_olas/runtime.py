@@ -98,7 +98,8 @@ class OlasRuntime:
         self._store = _store(hass, entry_id)
         self._send_lock = asyncio.Lock()
         self._listeners: set[Listener] = set()
-        self._availability_listeners: set[Callable[[], None]] = set()
+        # Called when availability or the estimate changes without a function (correction).
+        self._state_listeners: set[Callable[[], None]] = set()
         self._unsub_receiver: Callable[[], None] | None = None
         self._unavailable_logged: set[str] = set()
         # Sends, receiver batches and frame verdicts since setup, for diagnostics.
@@ -137,9 +138,30 @@ class OlasRuntime:
         return lambda: self._listeners.discard(listener)
 
     @callback
-    def add_availability_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
-        self._availability_listeners.add(listener)
-        return lambda: self._availability_listeners.discard(listener)
+    def add_state_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
+        self._state_listeners.add(listener)
+        return lambda: self._state_listeners.discard(listener)
+
+    @callback
+    def async_set_assumed(
+        self,
+        *,
+        fan_on: bool | None = None,
+        fan_speed: int | None = None,
+        light_on: bool | None = None,
+    ) -> None:
+        """Correct the estimate to the observed state. Sends nothing, keeps the sequence."""
+        estimate = self.device.estimate
+        if fan_on is not None:
+            estimate.fan_on = fan_on
+        if fan_speed is not None:
+            estimate.fan_speed = fan_speed
+        if light_on is not None:
+            estimate.light_on = light_on
+        self.counts["corrected"] += 1
+        _LOGGER.debug("%s: assumed state corrected without sending", self.name)
+        self._save()
+        self._notify_state()
 
     async def async_send(self, function: int) -> None:
         """Hand one press to the transmitter. Success means submitted, not delivered."""
@@ -202,6 +224,11 @@ class OlasRuntime:
             listener(function, received)
 
     @callback
+    def _notify_state(self) -> None:
+        for listener in tuple(self._state_listeners):
+            listener()
+
+    @callback
     def _on_rf_state_change(self, event: Event[EventStateChangedData]) -> None:
         self._update_rf()
 
@@ -225,8 +252,7 @@ class OlasRuntime:
         self._log_availability(self.transmitter, available, "the fan cannot be controlled")
         if available != self.available:
             self.available = available
-            for listener in tuple(self._availability_listeners):
-                listener()
+            self._notify_state()
         if self.receiver is None:
             return
         receiver_available = self._is_available(self.receiver)
