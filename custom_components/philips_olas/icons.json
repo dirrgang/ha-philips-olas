@@ -32,5 +32,10 @@
         }
       }
     }
+  },
+  "services": {
+    "set_assumed_state": {
+      "service": "mdi:sync"
+    }
   }
 }
