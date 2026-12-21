@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/dirrgang/ha-philips-olas/compare/v0.4.0...v0.5.0) (2026-12-21)
+
+
+### Features
+
+* correct the assumed fan and light state without sending ([#23](https://github.com/dirrgang/ha-philips-olas/issues/23)) ([f5b13fe](https://github.com/dirrgang/ha-philips-olas/commit/f5b13feb5f650247a4b0a65d000161a5e765f7fc))
+
 ## [0.4.0](https://github.com/dirrgang/ha-philips-olas/compare/v0.3.0...v0.4.0) (2026-12-06)
 
 
