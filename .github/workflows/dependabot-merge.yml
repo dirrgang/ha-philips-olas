@@ -1,0 +1,107 @@
+name: Merge verified Dependabot updates
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+  statuses: read
+
+concurrency:
+  group: dependabot-merge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify signed metadata and CI without checkout
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUIRED_JOBS: '["Validate PR title", "hacs", "hassfest", "test"]'
+          METHOD: squash
+        run: |
+          import os, json, re, subprocess, time
+
+          repo = os.environ['GITHUB_REPOSITORY']
+          bot = 'dependabot[bot]'
+
+
+          def api(path, *args):
+              return json.loads(subprocess.check_output(['gh','api',f'repos/{repo}/{path}',*args]))
+
+
+          def eligible(c):
+              if (c.get('author') or {}).get('login') != bot or not c['commit']['verification']['verified']:
+                  return False
+              parts = c['commit']['message'].split('\n---\nupdated-dependencies:\n')
+              if len(parts) != 2 or '\n...' not in parts[1]:
+                  return False
+              items = parts[1].split('\n...',1)[0].split('- dependency-name: ')
+              return not items[0] and len(items)>1 and all(
+                  re.findall(r'^  update-type: (.*)$', item, re.M)
+                  in (['version-update:semver-patch'], ['version-update:semver-minor'])
+                  for item in items[1:])
+
+
+          def green(sha):
+              required = set(json.loads(os.environ['REQUIRED_JOBS']))
+              data = api(f'commits/{sha}/check-runs?per_page=100')
+              jobs = data['check_runs']
+              if not required or len(jobs) != data['total_count']:
+                  return False
+              for j in jobs:
+                  if j['status'] != 'completed':
+                      return False
+                  if j['conclusion'] == 'success':
+                      if j['app']['slug'] == 'github-actions':
+                          required.discard(j['name'])
+                  elif (j['name'],j['conclusion']) != ('CodeQL','neutral'):
+                      return False
+              status = api(f'commits/{sha}/status')
+              return not required and (status['total_count']==0 or status['state']=='success')
+
+
+          def check(p, base):
+              path = 'pulls/' + str(p['number'])
+              sha = p['head']['sha']
+              if (p['user']['login'] != bot or p['head']['repo']['full_name'] != repo
+                      or not p['head']['ref'].startswith('dependabot/')
+                      or p['base']['ref'] != base or p['draft']):
+                  return
+              commits = api(path+'/commits')
+              if len(commits)!=1 or commits[0]['sha']!=sha or not eligible(commits[0]):
+                  return
+              for _ in range(5):
+                  current = api(path)
+                  if current['mergeable'] is not None:
+                      break
+                  time.sleep(3)
+              if (current['state']!='open' or current['draft'] or not current['mergeable']
+                      or current['mergeable_state']!='clean' or current['head']['sha']!=sha
+                      or current['base']['ref']!=base or not green(sha)):
+                  print(path, 'waiting for checks or review')
+                  return
+              if os.getenv('DRY_RUN')=='1':
+                  print(path, 'eligible')
+                  return
+              result = api(path+'/merge','-X','PUT','-f','sha='+sha,
+                           '-f','merge_method='+os.environ['METHOD'])
+              if not result['merged']:
+                  raise RuntimeError(result['message'])
+              print(path, result['sha'])
+
+
+          if __name__=='__main__':
+              with open(os.environ['GITHUB_EVENT_PATH']) as f:
+                  event = json.load(f)
+              run = event.get('workflow_run')
+              for pr in api('pulls?state=open&per_page=100'):
+                  if not run or run['head_sha']==pr['head']['sha']:
+                      check(pr,event['repository']['default_branch'])
